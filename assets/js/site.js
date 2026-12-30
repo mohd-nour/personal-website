@@ -5,6 +5,9 @@
  * list of pictures: 0 is the portrait, 1 the ladder, and so on. Between two
  * whole numbers, the same dots are on their way from one picture to the next.
  *
+ * The page opens on the loader: the same dots in an even grid. Once everything is
+ * here, the grid empties from left to right and its dots form the first picture.
+ *
  * Without WebGL or JavaScript, and on screens too short for a picture beside
  * the text, the page is a plain document with the same words.
  */
@@ -30,19 +33,25 @@
   const projects = findAll('.projects > li');
 
   // Where each picture after the first begins, and the chapter each one belongs to.
-  const starts = ['career', 'skills', 'projects', 'sensei', 'cell-analyzer', 'about'].map((id) =>
-    document.getElementById(id),
-  );
-  const CHAPTER_OF = [0, 1, 2, 3, 3, 3, 4];
+  const starts = [
+    'career',
+    'skills',
+    'software',
+    'sensei',
+    'cell-analyzer',
+    'engineering',
+    'blower-wheel',
+    'about',
+  ].map((id) => document.getElementById(id));
+  const CHAPTER_OF = [0, 1, 2, 3, 3, 3, 4, 4, 5];
   const FIRST_PROJECT = 3;
-  const LAST_PROJECT = 5;
 
   const smallScreen = matchMedia('(max-width: 800px)');
   const narrowScreen = matchMedia('(max-width: 800px), (max-aspect-ratio: 19/20)');
   const tooSmall = matchMedia('(orientation: landscape) and (max-height: 500px), (max-width: 340px)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  const view = { climb: 0, narrow: false };
+  const view = { climb: 0, narrow: false, stretch: 1 };
   const pointer = { x: 0, y: 0, over: false, force: 0 };
   let playing = true;
 
@@ -74,10 +83,45 @@
   }
   const delay = new Float32Array(COUNT).map(random);
 
+  /* ---------- Loader ---------- */
+
+  const ARRIVAL = 1.6; // seconds
+  const TEXT_AT = 0.62; // how far into the arrival the text appears
+  const firstGround = PICTURES[0].rgb;
+  let arrival = root.classList.contains('loading') ? 0 : 1;
+  let loaded = false;
+  let hurry = false;
+  let grid = [];
+  let gap = 0;
+
+  // The same grid the loader shows in CSS, sorted like the pictures. Extra dots hide in random cells.
+  function layGrid() {
+    gap = parseFloat(root.style.getPropertyValue('--gap'));
+    const columns = Math.ceil(canvas.clientWidth / gap);
+    const rows = Math.ceil(canvas.clientHeight / gap);
+    const cells = columns * rows;
+    grid = Array.from({ length: COUNT }, (_, i) => {
+      const cell = i < cells ? i : Math.floor(random() * cells);
+      const column = cell % columns;
+      const row = Math.floor(cell / columns);
+      const along = (column / columns + (1 - row / rows) * 0.25) / 1.25;
+      return { x: (column + 0.5) * gap, y: (row + 0.5) * gap, along, order: along + random() * 0.12, spare: i >= cells };
+    }).sort((a, b) => a.order - b.order);
+  }
+
+  function arrive(elapsed) {
+    if (arrival === 0) root.classList.replace('loading', 'arriving');
+    arrival = reducedMotion.matches ? 1 : Math.min(1, arrival + elapsed / (hurry ? ARRIVAL / 4 : ARRIVAL));
+    if (arrival > TEXT_AT) root.classList.remove('loading', 'arriving');
+    if (arrival === 1) grid = [];
+  }
+
   /* ---------- Layout ---------- */
 
   const textHeight = {};
   let size = { width: 0, height: 0 };
+
+  const MENU = () => (smallScreen.matches ? 88 : 76);
 
   // Heights come from the CSS small viewport, so a phone's address bar never causes a jump.
   function readSize() {
@@ -87,20 +131,36 @@
     size = { width, height };
     view.narrow = narrowScreen.matches;
     root.classList.toggle('compact', smallScreen.matches && height < 620);
+    root.classList.toggle('wide', !view.narrow);
+    const sea = PICTURES.at(-1);
+    view.stretch = view.narrow ? 1 : (width * 0.42) / Math.min(height * sea.height, width * sea.width);
 
     const career = chapters[1];
-    const notes = Math.max(...steps.map((step) => find('.notes', step).offsetHeight));
-    career.style.setProperty('--notes', `${notes}px`);
     const heading = (chapter) => find('h2', chapter).offsetHeight;
+    const notesHeight = () => Math.max(...steps.map((step) => find('.notes', step).offsetHeight));
+    // On narrow screens the details are as large as the ladder's own space allows.
+    let notesSize = clamp(width * 0.058, 20, 30);
+    const room = height - MENU() - heading(career) - 330;
+    do career.style.setProperty('--notes-size', `${notesSize}px`);
+    while (view.narrow && notesHeight() > room && --notesSize >= 14);
+    const notes = notesHeight();
+    career.style.setProperty('--notes', `${notes}px`);
     textHeight.portrait = find('.text', chapters[0]).offsetHeight;
     textHeight.ladder = heading(career) + notes + 12;
     textHeight.strands = heading(chapters[2]);
-    textHeight.project =
-      heading(chapters[3]) +
-      20 +
-      projects.reduce((sum, project) => sum + find('h3', project).offsetHeight, 0) +
-      Math.max(...projects.map((project) => find('.more > div', project).scrollHeight));
+    const about = find('.text', chapters.at(-1));
+    textHeight.sea = about.offsetTop + about.offsetHeight;
+    // A project's picture leaves room for the longest text in its chapter.
+    PICTURES.forEach((picture, i) => {
+      const chapter = chapters[CHAPTER_OF[i]];
+      const details = findAll('.more', chapter);
+      if (!details.length) return;
+      const names = details.reduce((sum, more) => sum - more.offsetHeight, find('.projects', chapter).offsetHeight);
+      const longest = Math.max(...details.map((more) => more.firstElementChild.scrollHeight));
+      textHeight[picture.name] = heading(chapter) + 20 + names + longest;
+    });
     placeLabels();
+    if (arrival < 1) layGrid();
     return true;
   }
 
@@ -110,14 +170,20 @@
     const { width, height } = size;
     if (!view.narrow) {
       const scale = Math.min(height * picture.height, width * picture.width);
+      if (picture.name === 'sea') {
+        const y = Math.max(height * picture.y, textHeight.sea + 36 + scale * 0.04);
+        return { x: width * picture.x, y, across: scale * view.stretch, up: scale, dot: scale };
+      }
       return { x: width * picture.x, y: height * picture.y, across: scale, up: scale, dot: scale };
     }
     const margin = Math.max(20, width * 0.033);
-    const top = smallScreen.matches ? 88 : 76;
+    const top = MENU();
     const free = (text) => height - text - margin - top;
     if (picture.name === 'sea') {
       const scale = width * 0.62;
-      return { x: width * 0.42, y: height * 0.66, across: scale, up: scale, dot: scale };
+      // The moon stays below the links.
+      const y = Math.max(height * 0.66, textHeight.sea + 24 + scale * 0.67);
+      return { x: width * 0.42, y, across: scale, up: scale, dot: scale };
     }
     if (picture.name === 'ladder') {
       const up = Math.max(105, (free(textHeight.ladder) - 64) / 1.72);
@@ -130,7 +196,7 @@
       const up = Math.max(150, (free(textHeight.strands) - 74 - above) / 1.45);
       return { x: 0.55 * across - 5, y: top + above + 0.725 * up, across, up, dot: across * 1.3 };
     }
-    const space = free(picture.name === 'portrait' ? textHeight.portrait : textHeight.project) - 22;
+    const space = free(textHeight[picture.name]) - 22;
     const scale = Math.min(width * 0.47, space / 2.1);
     return { x: width / 2, y: top + space / 2, across: scale, up: scale, dot: scale };
   }
@@ -147,6 +213,16 @@
     steps.forEach((step, i) => {
       const x = view.narrow ? 0.27 * ladder.across + 16 : 0.47 * ladder.across + 48;
       put(find('.label', step), ladder.x + x, ladder.y - RUNG_HEIGHTS[i] * ladder.up - 13);
+    });
+    // Wide screens: the details sit between the margin and the rung they belong to, level with it.
+    const left = frames[1].offsetLeft + find('.text', chapters[1]).offsetLeft;
+    const lowest = find('h2', chapters[1]).offsetTop - 36;
+    steps.forEach((step, i) => {
+      const notes = find('.notes', step);
+      if (view.narrow) return notes.removeAttribute('style');
+      notes.style.width = `${ladder.x - 0.4 * ladder.across - 44 - left}px`;
+      const level = ladder.y - RUNG_HEIGHTS[i] * ladder.up - notes.offsetHeight / 2;
+      notes.style.top = `${Math.max(84, Math.min(level, lowest - notes.offsetHeight))}px`;
     });
     skills.forEach((skill, i) => {
       const x = 0.4 * strands.across + (view.narrow ? 16 : 64);
@@ -167,10 +243,10 @@
   let textState = '';
   function updateText(target) {
     const picture = Math.round(target);
-    const inProjects =
-      picture >= FIRST_PROJECT && picture <= LAST_PROJECT && target > FIRST_PROJECT - 0.07 && target < LAST_PROJECT + 0.35;
-    const settled = target - picture <= 0.3 && picture - target <= 0.07;
-    const chapter = inProjects || settled ? CHAPTER_OF[picture] : -1;
+    const nearest = CHAPTER_OF[picture];
+    const first = CHAPTER_OF.indexOf(nearest);
+    const last = CHAPTER_OF.lastIndexOf(nearest);
+    const chapter = target >= first - 0.07 && target <= last + 0.3 ? nearest : -1;
 
     const intoCareer = -starts[0].getBoundingClientRect().top / (canvas.clientHeight * 1.35);
     view.climb = clamp(intoCareer) * 3;
@@ -183,17 +259,19 @@
 
     chapters.forEach((element, i) => element.classList.toggle('away', i !== chapter));
     navLinks.forEach((link, i) => {
-      if (i === CHAPTER_OF[picture] - 1) link.setAttribute('aria-current', 'true');
+      if (i === nearest - 1) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     });
     steps.forEach((element, i) => {
       element.classList.toggle('reached', i <= step);
       element.classList.toggle('current', i === step);
     });
-    const open = clamp(picture - FIRST_PROJECT, 0, projects.length - 1);
+    // Each chapter keeps one project open: the one on screen, or the closest to it.
     projects.forEach((element, i) => {
-      element.classList.toggle('open', i === open);
-      find('button', element).setAttribute('aria-expanded', String(i === open));
+      const own = FIRST_PROJECT + i;
+      const open = own === clamp(picture, CHAPTER_OF.indexOf(CHAPTER_OF[own]), CHAPTER_OF.lastIndexOf(CHAPTER_OF[own]));
+      element.classList.toggle('open', open);
+      find('button', element).setAttribute('aria-expanded', String(open));
     });
     themeColour.content = PICTURES[picture].ground;
   }
@@ -293,6 +371,19 @@
         radius = mix(radius, dotB.spare || to.x > placeB.cut ? 0 : to.size * placeB.dot, t);
       }
 
+      if (arrival < 1) {
+        const cell = grid[i];
+        const since = (arrival - (cell.along * 0.8 + delay[i] * 0.2) * 0.55) / 0.45;
+        const t = smooth(0, 1, since);
+        const swollen = cell.spare ? 0 : gap * mix(0.09, 0.3, smooth(-0.4, 0.1, since));
+        const bend = (delay[(i * 13) % COUNT] - 0.5) * 0.35 * Math.sin(t * Math.PI);
+        const dx = x - cell.x;
+        const dy = y - cell.y;
+        x = cell.x + dx * t - dy * bend;
+        y = cell.y + dy * t + dx * bend;
+        radius = mix(swollen, radius, t);
+      }
+
       if (pointer.force > 0.002) {
         const dx = x - pointer.x;
         const dy = y - pointer.y;
@@ -309,7 +400,9 @@
       buffer[i * 3 + 2] = radius * ratio;
     }
 
-    const colour = a.rgb.map((value, i) => mix(value, b.rgb[i], smooth(0.15, 0.85, progress)));
+    const colour = a.rgb.map((value, i) =>
+      mix(firstGround[i], mix(value, b.rgb[i], smooth(0.15, 0.85, progress)), smooth(0, 0.7, arrival)),
+    );
     root.style.setProperty('--ground', `rgb(${colour.map((value) => Math.round(value * 255)).join(' ')})`);
     gl.viewport(0, 0, width, height);
     gl.clearColor(...colour, 1);
@@ -344,6 +437,11 @@
     const wanted = pointer.over && !calm ? 1 : 0;
     pointer.force += (wanted - pointer.force) * (1 - Math.exp(-elapsed * 6));
     if (playing && !calm) time += elapsed;
+
+    if (arrival < 1 && loaded) {
+      arrive(elapsed);
+      drawn = '';
+    }
 
     // Draw when something changed. If only the picture's own movement changed, 60 times a second is enough.
     const index = Math.floor(position);
@@ -391,6 +489,12 @@
   // Text heights change once the typeface arrives.
   document.fonts.ready.then(() => (size = { width: 0, height: 0 }));
 
+  // The loader waits for the typeface, but not for long. Scrolling, tapping or typing hurries it.
+  Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1500))]).then(() => (loaded = true));
+  for (const event of ['wheel', 'touchstart', 'keydown']) {
+    addEventListener(event, () => (hurry = true), { once: true, passive: true });
+  }
+
   // Turning a phone on its side swaps the drawings for the plain document, and back.
   function chooseLayout() {
     root.classList.toggle('js', !tooSmall.matches);
@@ -404,5 +508,7 @@
 
   chooseLayout();
   setUpWebGL();
+  clearTimeout(window.loaderGuard);
+  window.onerror = null;
   requestAnimationFrame(frame);
 })();

@@ -1,6 +1,6 @@
 # Personal website
 
-My personal site: career, skills and projects on one page, drawn in about 7,400 dots that rearrange themselves as you scroll.
+My personal site: career, skills, software and engineering projects on one page, drawn in about 7,400 dots that rearrange themselves as you scroll.
 
 **Live:** [mohd-nour.github.io/personal-website](https://mohd-nour.github.io/personal-website/)
 
@@ -11,6 +11,8 @@ Plain HTML, CSS and JavaScript. No framework, no dependencies, no build step.
 - Each picture is a list of dots with a position and a size. Some pictures also have a function that moves their dots over time.
 - Scrolling sets a position along the list of pictures. Between two pictures, every dot travels from its place in one to its place in the next.
 - JavaScript works out where the dots are, and WebGL draws them in a single call. When nothing is moving, nothing is drawn.
+- The loader is the same dots in an even grid. CSS draws it first; once the scripts are ready, they pick up the grid and send its dots to the first picture.
+- The solar canopy is drawn from the real post schedule, and the blower wheel from its top view.
 - The portrait is a photo reduced to 100 by 106 brightness values.
 
 The text is ordinary HTML. Without JavaScript or WebGL, and on screens too small for a picture beside the text, the page is a plain document with the same content. Visitors who ask their system for less motion get still pictures, and everyone else has a pause button.
@@ -21,7 +23,7 @@ The text is ordinary HTML. Without JavaScript or WebGL, and on screens too small
 index.html                   the text
 assets/css/site.css          layout and type
 assets/js/portrait.js        brightness values for the portrait
-assets/js/drawings.js        the seven pictures
+assets/js/drawings.js        the nine pictures
 assets/js/site.js            scrolling, layout and drawing
 assets/fonts/                Host Grotesk, SIL Open Font License 1.1
 Mohamad_Nour_El_Arab_CV.pdf

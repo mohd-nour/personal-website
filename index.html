@@ -21,18 +21,33 @@
 
   <link rel="preload" href="assets/fonts/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/site.css">
-  <script>if (!matchMedia('(orientation: landscape) and (max-height: 500px), (max-width: 340px)').matches) document.documentElement.classList.add('js')</script>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      if (!matchMedia('(orientation: landscape) and (max-height: 500px), (max-width: 340px)').matches) root.classList.add('js');
+      // The loader: a grid with about as many dots as the drawings have. site.js picks the same dots up.
+      root.classList.add('loading');
+      root.style.setProperty('--gap', Math.ceil(Math.sqrt((innerWidth * innerHeight) / 6400)) + 'px');
+      // If the scripts fail or never start, show the plain document. site.js switches this off.
+      const showPlain = () => root.classList.remove('js', 'loading');
+      window.loaderGuard = setTimeout(showPlain, 8000);
+      window.onerror = showPlain;
+    })();
+  </script>
   <script defer src="assets/js/portrait.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/drawings.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/site.js" onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body>
+  <div id="loader" aria-hidden="true"><span></span></div>
+
   <header>
     <a class="name" href="#home">Mohamad Nour El Arab</a>
     <nav aria-label="Main">
       <a href="#career">Career</a>
       <a href="#skills">Skills</a>
-      <a href="#projects">Projects</a>
+      <a href="#software">Software</a>
+      <a href="#engineering">Engineering</a>
       <a href="#about">About</a>
     </nav>
   </header>
@@ -60,7 +75,7 @@
                 <p class="soft">Dar Group, summer 2021</p>
               </div>
               <ul class="notes">
-                <li>Designed segmented networks with VLANs and subnets, giving each part only the access it needed.</li>
+                <li>Split networks with VLANs and subnets, so each part could reach only what it needed.</li>
                 <li>Set up sign-in and role-based access with Active Directory.</li>
               </ul>
             </li>
@@ -71,6 +86,7 @@
               </div>
               <ul class="notes">
                 <li>Computer and Communications Engineering.</li>
+                <li>Built Sensei, a classroom platform, as our final-year project.</li>
               </ul>
             </li>
             <li>
@@ -89,8 +105,8 @@
               </div>
               <ul class="notes">
                 <li>Built and upgraded MX.3, Murex’s trading platform, for five enterprise clients. Led delivery for a Swiss precious metals group and a Saudi holding company.</li>
-                <li>Wrote Terraform, plus Python and Bash automation for deployments, scheduling and health checks.</li>
-                <li>Ran it on AWS and Linux through to production, and fixed incidents under strict timelines.</li>
+                <li>Automated deployments, scheduling and health checks with Terraform, Python and Bash.</li>
+                <li>Ran it in production on AWS and Linux, and fixed incidents against the clock.</li>
               </ul>
             </li>
           </ol>
@@ -121,7 +137,7 @@
             </li>
             <li>
               <h3>Languages</h3>
-              <p>Python, Bash, SQL</p>
+              <p>Python, Bash, SQL, TypeScript</p>
             </li>
             <li>
               <h3>Security</h3>
@@ -132,19 +148,19 @@
       </div>
     </section>
 
-    <section class="chapter" id="projects">
-      <span class="anchor" id="sensei"></span>
-      <span class="anchor" id="cell-analyzer"></span>
+    <section class="chapter" id="software">
+      <span class="anchor" id="sensei" style="--n: 1"></span>
+      <span class="anchor" id="cell-analyzer" style="--n: 2"></span>
       <div class="frame">
         <div class="text">
-          <h2>Projects</h2>
+          <h2>Software<span class="unseen"> projects</span></h2>
           <ul class="projects">
             <li>
               <h3><button type="button" aria-controls="about-strataform">Strataform</button></h3>
               <div class="more" id="about-strataform">
                 <div>
-                  <p>A platform that runs apartment buildings, from meters to the books. I’ve been its sole developer since May 2026. Every release has to pass API and browser tests, and unsafe database changes are blocked before they ship.</p>
-                  <p class="soft">NestJS, Next.js, PostgreSQL, TypeScript</p>
+                  <p>Software for co-owned apartment buildings: meters, bills, suppliers, and accounts every owner can check. I designed and built all of it, down to the double-entry ledger. Nothing ships until the API and browser tests pass.</p>
+                  <p class="soft">NestJS, Next.js, PostgreSQL, TypeScript. Since May 2026</p>
                 </div>
               </div>
             </li>
@@ -152,8 +168,8 @@
               <h3><button type="button" aria-controls="about-sensei">Sensei</button></h3>
               <div class="more" id="about-sensei">
                 <div>
-                  <p>Students scan a code and they’re in class. The instructor gets attendance, polls and grades in one place.</p>
-                  <p class="soft">React, Node.js, MongoDB. <a href="https://github.com/mohd-nour/qr-classroom-utility-tool">See the code<span class="unseen"> for Sensei</span></a></p>
+                  <p>Our final-year project at AUB. Students scan a code and they’re in class. The instructor gets attendance, polls and grades in one place.</p>
+                  <p class="soft">React, Node.js, MongoDB. 2022. <a href="https://github.com/mohd-nour/qr-classroom-utility-tool">See the code<span class="unseen"> for Sensei</span></a></p>
                 </div>
               </div>
             </li>
@@ -161,8 +177,37 @@
               <h3><button type="button" aria-controls="about-cell-analyzer">Network Cell Analyzer</button></h3>
               <div class="more" id="about-cell-analyzer">
                 <div>
-                  <p>An Android app that shows which cell tower your phone is using, and how strong the signal is.</p>
-                  <p class="soft">Android, built at AUB. <a href="https://github.com/mohd-nour/network-cell-analyzer-android">See the code<span class="unseen"> for Network Cell Analyzer</span></a></p>
+                  <p>An Android app that shows which cell tower your phone is using, and how strong and clear the signal is.</p>
+                  <p class="soft">Java, built at AUB. <a href="https://github.com/mohd-nour/network-cell-analyzer-android">See the code<span class="unseen"> for Network Cell Analyzer</span></a></p>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="engineering">
+      <span class="anchor" id="blower-wheel" style="--n: 1"></span>
+      <div class="frame">
+        <div class="text">
+          <h2>Engineering<span class="unseen"> projects</span></h2>
+          <ul class="projects">
+            <li>
+              <h3><button type="button" aria-controls="about-solar-canopy">Solar canopy</button></h3>
+              <div class="more" id="about-solar-canopy">
+                <div>
+                  <p>Steel canopy for the 76 solar panels on my building’s roof. I wrote a 3D frame solver in Python to check it against wind and earthquakes, then drew it up for a licensed engineer to review.</p>
+                  <p class="soft">Python, Eurocodes, 7.4 tonnes of steel. 2026</p>
+                </div>
+              </div>
+            </li>
+            <li>
+              <h3><button type="button" aria-controls="about-blower-wheel">Blower wheel</button></h3>
+              <div class="more" id="about-blower-wheel">
+                <div>
+                  <p>A blower wheel broke inside an air conditioner. I measured and scanned what was left, modelled a new one with 82 curved blades, and printed it. It’s installed and running.</p>
+                  <p class="soft">Fusion 360, printed in ASA. 2026</p>
                 </div>
               </div>
             </li>
@@ -176,6 +221,8 @@
         <div class="text">
           <h2>About</h2>
           <p>I’m an engineer first, and I care about how things look and feel to use.</p>
+          <p>I care about the planet too. I repair what I can and recycle the rest. When a part breaks, I’d rather design a new one than send the whole thing to landfill.</p>
+          <p>I don’t like waste at work either, so I keep things fast, efficient and tidy. This whole page is about 45 KB, smaller than most photos.</p>
           <p>Hiring, or building something? I’d like to hear about it.</p>
           <ul class="links">
             <li><a href="mailto:muhammadalarab@gmail.com">Email</a></li>

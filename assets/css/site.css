@@ -221,7 +221,8 @@ nav {
 }
 
 #stage,
-#pause {
+#pause,
+#loader {
   display: none;
 }
 
@@ -274,8 +275,12 @@ nav {
   height: 220vh;
 }
 
-.js #projects {
-  height: 470vh;
+.js #software {
+  height: 450vh;
+}
+
+.js #engineering {
+  height: 335vh;
 }
 
 .js #about {
@@ -309,21 +314,29 @@ nav {
 
 .js .anchor {
   position: absolute;
-  top: 125vh;
-}
-
-.js .anchor + .anchor {
-  top: 250vh;
+  top: calc(var(--n) * 115vh);
 }
 
 .js #about .frame {
   justify-content: flex-start;
-  padding-top: max(110px, 15vh);
+  padding-top: clamp(84px, 15vh, 180px);
 }
 
-/* Career: labels beside the rungs, notes for the current step under the heading. */
+.js.wide #about p {
+  max-width: 31em;
+}
+
+/*
+ * Career: labels to the right of the rungs. The details of the current step are
+ * to the left of its rung on wide screens (placed by site.js), and under the
+ * heading on narrow ones.
+ */
 .js #career h2 {
   margin-bottom: calc(var(--notes, 0px) + 24px);
+}
+
+.js.wide #career h2 {
+  margin-bottom: 0;
 }
 
 .js .steps > li,
@@ -350,10 +363,23 @@ nav {
   position: absolute;
   top: calc(100% - var(--margin) - var(--notes, 0px));
   left: 0;
-  max-width: min(26em, 29vw);
+  max-width: 24em;
   margin-top: 0;
+  font-size: var(--notes-size, 20px);
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
   opacity: 0;
   transition: opacity 0.25s;
+}
+
+.js.wide .notes {
+  max-width: 22em;
+  font-size: clamp(18px, min(1.95vw, 3.4vh), 42px);
+}
+
+.js .notes li + li {
+  margin-top: 0.5em;
 }
 
 .js .current .notes {
@@ -432,13 +458,68 @@ nav {
   text-underline-offset: 0.22em;
 }
 
-/* ---------- Tall and narrow screens ---------- */
+/*
+ * ---------- Loader ----------
+ *
+ * `loading`: a full screen of small dots, with a band of large ones passing
+ * across it. Only a transform moves, so it stays smooth while the scripts start.
+ * `arriving`: site.js has drawn the same grid and sends its dots to the picture.
+ */
 
-@media (max-aspect-ratio: 19/20) {
-  .js .notes {
-    max-width: 26em;
+.js #loader {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  background: radial-gradient(circle, var(--ink) calc(var(--gap) * 0.3), transparent calc(var(--gap) * 0.3 + 0.7px)) 0 0 /
+    var(--gap) var(--gap) var(--ground);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+
+.js.loading #loader {
+  opacity: 1;
+}
+
+.js #loader span {
+  position: absolute;
+  inset: 0 -100% 0 -200%;
+  background: linear-gradient(76deg, var(--ground) 42%, transparent 50%, var(--ground) 53%);
+  animation: pass 1.5s 0.2s linear infinite;
+}
+
+.js:not(.loading) #loader span {
+  animation-play-state: paused;
+}
+
+.js #loader::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--ink) calc(var(--gap) * 0.09), transparent calc(var(--gap) * 0.09 + 0.7px)) 0 0 /
+    var(--gap) var(--gap);
+}
+
+@keyframes pass {
+  from {
+    transform: translateX(-6%);
+  }
+  to {
+    transform: translateX(36%);
   }
 }
+
+.js :is(header, #pause) {
+  transition: opacity 0.4s;
+}
+
+.js:is(.loading, .arriving) :is(header, .text, #pause) {
+  opacity: 0;
+}
+
+/* ---------- Tall and narrow screens ---------- */
 
 @media (max-width: 800px) {
   :root {
@@ -461,8 +542,9 @@ nav {
     font-size: 15px;
   }
 
+  /* Five links on one line, down to the narrowest phone that gets the drawings. */
   nav {
-    gap: 20px;
+    gap: clamp(8px, (100vw - 312px) / 4, 24px);
     width: 100%;
   }
 
@@ -505,6 +587,12 @@ nav {
     padding-top: 112px;
   }
 
+  .links {
+    gap: 6px 20px;
+    margin-top: 20px;
+    font-size: 19px;
+  }
+
   .js #pause {
     top: 14px;
     bottom: auto;
@@ -519,6 +607,14 @@ nav {
   --title: 17px;
 }
 
+.compact.js #about .frame {
+  padding-top: 98px;
+}
+
+.compact.js #about p {
+  line-height: 1.4;
+}
+
 .compact.js .chapter h2 {
   font-size: 32px;
 }
@@ -527,13 +623,22 @@ nav {
   font-size: 13.5px;
 }
 
-.compact.js .notes {
-  font-size: 14px;
-  line-height: 1.3;
-}
+@media (max-width: 800px), (max-height: 640px) {
+  /* Project names share lines; the open one's details go under all of them. */
+  .js .projects {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 20px;
+  }
 
-.compact.js .notes li + li {
-  margin-top: 5px;
+  .js .projects > li {
+    display: contents;
+  }
+
+  .js .more {
+    order: 1;
+    flex: 0 0 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -549,5 +654,9 @@ nav {
 
   .js #pause {
     display: none;
+  }
+
+  .js #loader span {
+    animation: none;
   }
 }

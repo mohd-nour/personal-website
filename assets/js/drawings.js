@@ -67,6 +67,14 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
         }
       }
     }
+    // The current step also reaches left, to its details.
+    RUNG_HEIGHTS.forEach((y, step) => {
+      for (let k = 0; k < 6; k++) {
+        for (let x = -0.4; x < -0.25; x += 0.0165) {
+          dots.push({ x: x + (k % 2) * 0.0082, y: y + (k - 2.5) * 0.015, base: 0.0068, step });
+        }
+      }
+    });
     return {
       dots,
       // Lit up to the step you have reached, with a pulse climbing the lit part.
@@ -81,6 +89,11 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
         out.x = dot.x;
         out.y = dot.y;
         out.size = dot.base * mix(0.42, 1.06, lit) * (1 + pulse * 0.45) * ends;
+        if (dot.step !== undefined) {
+          const since = view.climb - dot.step;
+          const last = dot.step === RUNG_HEIGHTS.length - 1;
+          out.size *= view.narrow ? 0 : smooth(-0.2, 0, since) * (last ? 1 : smooth(0.95, 0.75, since));
+        }
       },
     };
   }
@@ -167,6 +180,176 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
         } else {
           out.size = mix(0.0024, 0.0088, smooth(0.8, 0.95, Math.sin(time * 0.28 + dot.phase)));
         }
+      },
+    };
+  }
+
+  /*
+   * Solar canopy: the steel frame from its post schedule, in metres, with the 76 panels on top.
+   * x runs up the slope, y across it, z up. Light passes over the panels.
+   */
+  function canopy() {
+    const tilt = Math.tan((18.79 * Math.PI) / 180);
+    const top = (x) => 1.65 + x * tilt;
+    const posts = [
+      [5.2, -1.8, -0.6], [4.3, 0.43, 1.5], [4.3, 3.89, 0], [4.3, 7.38, 0], [4.3, 11.32, 1.5],
+      [7.9, -1.97, -0.6], [7.9, 0.43, 1.5], [7.9, 5.2, 3.77], [7.9, 9, 3.77], [7.9, 13, 3.77],
+      [10.3, 11, 3.77], [10.3, 13.3, 3.77],
+      [12.05, -1.97, -0.6], [12.05, 0.43, 1.5], [12.05, 6.7, 3.77], [12.05, 9.65, 3.77], [12.05, 11.17, 1.5],
+      [16.12, 0.43, 1.5], [16.12, 3.55, 0], [16.12, 7.9, 0], [16.12, 10.32, 1.5],
+    ];
+    const dots = [];
+
+    // Seen from the south and a little above, so the high side stands clear of the roof.
+    const across = (x, y) => 0.966 * x + 0.259 * y - 9.8;
+    const up = (x, y, z) => 0.927 * z + 0.097 * x - 0.362 * y - 0.4;
+    const unit = 0.094;
+    const add = (x, y, z, rest) => dots.push({ x: across(x, y) * unit, y: up(x, y, z) * unit, ...rest });
+
+    // Panels: 14 up the slope by 6 across, without four at each of two corners.
+    const long = 2.384;
+    const wide = 1.303 * Math.cos(Math.atan(tilt));
+    const isPanel = (row, column) =>
+      row >= 0 && row < 14 && column >= 0 && column < 6 && !(column === 0 && row < 4) && !(column === 5 && row > 9);
+    const panelTop = (x) => top(x) + 0.35;
+
+    // Whether the panels hide a point: find the spot on their plane that lands on the same place on screen.
+    const xRise = 0.927 * tilt + 0.097;
+    const flat = up(0, 0, panelTop(0));
+    function hidden(x, y, z) {
+      const u = across(x, y) + 9.8;
+      const v = up(x, y, z) - flat;
+      const planeX = (0.362 * u + 0.259 * v) / (0.966 * 0.362 + 0.259 * xRise);
+      const planeY = (u - 0.966 * planeX) / 0.259;
+      return isPanel(Math.floor((planeX + 0.3) / wide), Math.floor((planeY + 2) / long));
+    }
+    function line(a, b, step, base) {
+      const count = Math.max(1, Math.round(Math.hypot(...a.map((v, i) => v - b[i])) / step));
+      for (let i = 0; i <= count; i++) {
+        const point = a.map((v, k) => mix(v, b[k], i / count));
+        if (!hidden(...point)) add(...point, { base });
+      }
+    }
+
+    for (let row = 0; row < 14; row++) {
+      for (let column = 0; column < 6; column++) {
+        if (!isPanel(row, column)) continue;
+        for (let j = 0; j < 5; j++) {
+          for (let i = 0; i < 9; i++) {
+            const x = (row + 0.14 + j * 0.18) * wide - 0.3;
+            const y = (column + 0.08 + i * 0.105) * long - 2;
+            add(x, y, panelTop(x), { panel: x * 0.42 + y * 0.12, base: 0.0056 });
+          }
+        }
+      }
+    }
+    for (const [x, y, foot] of posts) {
+      for (const side of [-0.09, 0.09]) line([x + side, y, foot], [x + side, y, top(x)], 0.13, 0.0064);
+    }
+    // The beam under the southern edge, and the bracing under the high one.
+    line([-0.1, 11.2, top(-0.1)], [12, 11.2, top(12)], 0.15, 0.005);
+    for (const [from, to] of [[0.43, 3.55], [7.9, 10.32]]) {
+      line([16.12, from, 1.5], [16.12, to, top(16.12)], 0.17, 0.005);
+      line([16.12, to, 1.5], [16.12, from, top(16.12)], 0.17, 0.005);
+    }
+    line([12.05, 11.17, 1.6], [16.12, 10.32, top(16.12) - 0.4], 0.17, 0.005);
+    line([16.12, 10.32, 1.6], [12.05, 11.17, top(12.05) - 0.4], 0.17, 0.005);
+
+    // The top of the building with its parapet, and the stair room.
+    const box = (west, east, south, high) => {
+      line([west, 0.4, high], [west, south, high], 0.15, 0.0046);
+      line([west, 0.4, -2.4], [west, 0.4, high], 0.15, 0.0046);
+      line([west, south, -2.4], [west, south, high], 0.15, 0.0046);
+      line([east, south, -2.4], [east, south, high], 0.15, 0.0046);
+      line([east, 0.4, high], [east, south, high], 0.15, 0.0046);
+    };
+    box(-0.1, 16.8, 10.9, 1.5);
+    line([-0.1, 0.4, 1.5], [16.8, 0.4, 1.5], 0.15, 0.0046);
+    for (const [from, to] of [[-0.1, 7.6], [13.1, 16.8]]) {
+      line([from, 10.9, 1.5], [to, 10.9, 1.5], 0.15, 0.0046);
+      for (let z = 1; z > -2.4; z -= 0.5) line([from, 10.9, z], [to, 10.9, z], 0.24, 0.0026);
+    }
+    for (let z = 1; z > -2.4; z -= 0.5) line([-0.1, 0.4, z], [-0.1, 10.9, z], 0.24, 0.0026);
+    // The stair room reaches further south and rises above the parapet.
+    const room = { west: 7.6, east: 12.4, north: 5, south: 13.4, high: 3.77 };
+    line([room.west, room.south, room.high], [room.east, room.south, room.high], 0.15, 0.0046);
+    line([room.west, room.north, room.high], [room.west, room.south, room.high], 0.15, 0.0046);
+    line([room.east, room.north, room.high], [room.east, room.south, room.high], 0.15, 0.0046);
+    line([room.west, room.south, -2.4], [room.west, room.south, room.high], 0.15, 0.0046);
+    line([room.east, room.south, -2.4], [room.east, room.south, room.high], 0.15, 0.0046);
+    line([room.west, 10.9, 1.5], [room.west, 10.9, room.high], 0.15, 0.0046);
+    for (let z = 3.3; z > -2.4; z -= 0.5) line([room.west, room.south, z], [room.east, room.south, z], 0.24, 0.0026);
+    return {
+      dots,
+      move(dot, time, out) {
+        out.x = dot.x;
+        out.y = dot.y;
+        out.size = dot.base;
+        if (dot.panel === undefined) return;
+        const light = ((((dot.panel - time * 0.9) % 14) + 14) % 14) - 7;
+        out.size *= 0.62 + 0.85 * Math.exp(-light * light * 0.42);
+      },
+    };
+  }
+
+  /* Blower wheel: the top view from its drawing. 143 mm across, 41 curved blades, turning. */
+  function wheel() {
+    const scale = 0.8;
+    const dots = [];
+    const add = (radius, angle, size) => dots.push({ radius: radius * scale, angle, size });
+    for (const radius of [1, 0.976]) {
+      for (let i = 0; i < 330; i++) add(radius, ((i + (radius < 1 ? 0.5 : 0)) / 330) * Math.PI * 2, 0.0068);
+    }
+    for (let blade = 0; blade < 41; blade++) {
+      const start = (blade / 41) * Math.PI * 2;
+      for (let i = 0; i < 15; i++) {
+        const t = i / 14;
+        const radius = mix(0.95, 0.775, t);
+        const curve = Math.sin(t * Math.PI * 0.62) * 0.085 - t * 0.012;
+        const thickness = 0.0125 * Math.sin(Math.PI * mix(0.16, 0.9, t));
+        for (const side of [-1, 0, 1]) {
+          add(radius, start + curve + (side * thickness) / radius, 0.0066);
+        }
+      }
+    }
+    // The hub: a collar with a flat-sided bore and six keying ribs.
+    for (let radius = 0.07; radius < 0.235; radius += 0.0165) {
+      const count = Math.round((radius * Math.PI * 2) / 0.0185);
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        const x = radius * Math.cos(angle);
+        const y = radius * Math.sin(angle);
+        const slot = x > 0 && Math.abs(y) < 0.028;
+        const bore = Math.hypot(x, y) < 0.105 && Math.abs(y) < 0.092;
+        if (!slot && !bore) add(radius, angle, 0.0066);
+      }
+    }
+    for (let rib = 0; rib < 6; rib++) {
+      const angle = ((rib + 0.5) / 6) * Math.PI * 2;
+      for (let i = 0; i < 9; i++) add(0.25, angle + (i % 3 - 1) * 0.055, 0.0066);
+    }
+    // The thin plate between hub and blades.
+    for (let ring = 0; ring < 15; ring++) {
+      const radius = 0.29 + ring * 0.0315;
+      const count = Math.round((radius * Math.PI * 2) / 0.034);
+      for (let i = 0; i < count; i++) add(radius, ((i + (ring % 2) * 0.5) / count) * Math.PI * 2, 0.003);
+    }
+    // The air it throws out.
+    for (let i = 0; i < 1500; i++) dots.push({ air: random(), angle: random() * Math.PI * 2, speed: 0.75 + random() * 0.5 });
+    return {
+      dots,
+      move(dot, time, out) {
+        let { radius, size } = dot;
+        let angle = dot.angle - time * 0.42;
+        if (radius === undefined) {
+          const along = (dot.air + time * 0.13 * dot.speed) % 1;
+          radius = scale * (1.03 + along * 0.42);
+          angle = dot.angle - time * 0.06 - along * 0.85;
+          size = 0.0062 * smooth(0, 0.08, along) * (1 - along) ** 1.4;
+        }
+        out.x = Math.cos(angle) * radius;
+        out.y = Math.sin(angle) * radius;
+        out.size = size;
       },
     };
   }
@@ -261,14 +444,15 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
       for (let column = 0; column < 34; column++) {
         const x = (column - 16.5 + (row % 2) * 0.5) / 17;
         const y = (row - 16.5) / 17;
-        if (x * x + y * y < 1) dots.push({ x: moon.x + x * moon.radius, y: moon.y + y * moon.radius });
+        if (x * x + y * y < 1) dots.push({ x: x * moon.radius, y: moon.y + y * moon.radius });
       }
     }
     return {
       dots,
-      move(dot, time, out) {
+      // The sea stretches to fill wide screens; the moon stays round.
+      move(dot, time, out, view) {
         if (!dot.depth) {
-          out.x = dot.x;
+          out.x = moon.x + dot.x / view.stretch;
           out.y = dot.y;
           out.size = 0.0062;
           return;
@@ -298,6 +482,8 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
     { name: 'building', ...building(), x: 0.715, y: 0.52, height: 0.415, width: 0.29, ground: '#1B3A30' },
     { name: 'code', ...code(), x: 0.715, y: 0.52, height: 0.39, width: 0.25, ground: '#1B3A30' },
     { name: 'cells', ...cells(), x: 0.715, y: 0.53, height: 0.415, width: 0.27, ground: '#1B3A30' },
+    { name: 'canopy', ...canopy(), x: 0.715, y: 0.57, height: 0.43, width: 0.265, ground: '#45231C' },
+    { name: 'wheel', ...wheel(), x: 0.715, y: 0.52, height: 0.43, width: 0.27, ground: '#45231C' },
     { name: 'sea', ...sea(), x: 0.55, y: 0.56, height: 0.5, width: 0.38, ground: '#101C2A' },
   ];
 
