@@ -230,6 +230,7 @@ nav {
 
 #stage,
 #phone,
+#key,
 #pause,
 #loader {
   display: none;
@@ -285,7 +286,7 @@ nav {
 }
 
 .js #software {
-  height: 450vh;
+  height: 565vh;
 }
 
 .js #engineering {
@@ -344,7 +345,36 @@ nav {
   opacity: 0;
 }
 
-/* Only the plain document needs a picture of it. */
+.js #key {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: block;
+  opacity: 0;
+}
+
+#key canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+/* The message under the figure, and the number it turns into. */
+#key p {
+  max-width: none;
+  margin: 0;
+  font-size: calc(var(--up) * 0.098);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.next {
+  margin-left: 0.7em;
+}
+
+/* Only the plain document needs pictures of them. */
 .js .photo {
   display: none;
 }
@@ -656,6 +686,10 @@ nav {
 
   .js .projects > li {
     display: contents;
+  }
+
+  .js .projects button {
+    padding: 4px 0;
   }
 
   .js .more {

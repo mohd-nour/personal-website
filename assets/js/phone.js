@@ -993,5 +993,6 @@ const PHONE = (() => {
     fitted = '';
   }
 
-  return { canvas, draw, rest, clear };
+  // Without motion, the still picture is the landscape at its highest.
+  return { canvas, still: 4.4, draw, rest, clear };
 })();

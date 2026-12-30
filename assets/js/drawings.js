@@ -7,7 +7,7 @@
  * A picture that moves also has a move(dot, time, out, view) function, which
  * writes the dot's current x, y and size into `out`.
  */
-const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (() => {
+const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, clamp, mix, smooth, random } = (() => {
   const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (from, to, v) => {
@@ -496,6 +496,55 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
     };
   }
 
+  /*
+   * RSA Encoder & Decoder: the figure of a key, a circle with chords across it. key.js then
+   * draws the real one over it, so both use the same circle and the same shapes. The numbers
+   * of a shape come from its key, as they do in the project itself.
+   */
+  const DISC = { y: 0.17, radius: 0.82 };
+  const SHAPES = [
+    { times: 4, waves: 3, depth: 0.966, folds: 4, swing: 0.0988, phase: 0.5755, turn: 0.7313 },
+    { times: 3, waves: 4, depth: 0.5637, folds: 5, swing: 0.0962, phase: 0.6681, turn: 0.2375 },
+    { times: 4, waves: 4, depth: 1.0114, folds: 3, swing: 0.1565, phase: 0.5614, turn: 0.4511 },
+  ];
+
+  function key() {
+    const { times, waves, depth, folds, swing, phase, turn } = SHAPES[0];
+    const TAU = Math.PI * 2;
+    const at = (turns, reach) => [
+      Math.sin((turns + turn) * TAU) * reach * DISC.radius,
+      Math.cos((turns + turn) * TAU) * reach * DISC.radius + DISC.y,
+    ];
+    const dots = [];
+    for (let i = 0; i < 640; i++) {
+      const [x, y] = at(i / 640, i % 2 ? 1 : 0.985);
+      dots.push({ x, y, base: 0.0056 });
+    }
+    const chords = 250;
+    for (let i = 0; i < chords; i++) {
+      const from = i / chords;
+      const to = from * times + phase + swing * Math.sin(from * folds * TAU);
+      const a = at(from, 1);
+      const b = at(to, 1 - depth * (0.5 + 0.5 * Math.cos(from * waves * TAU)));
+      const count = Math.max(2, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]) / 0.043));
+      for (let k = 0; k < count; k++) dots.push({ a, b, along: (k + (i % 3) / 3) / count, base: 0.0047 });
+    }
+    return {
+      dots,
+      // The dots run along their chords.
+      move(dot, time, out) {
+        out.x = dot.x;
+        out.y = dot.y;
+        out.size = dot.base;
+        if (!dot.a) return;
+        const along = (dot.along + time * 0.04) % 1;
+        out.x = mix(dot.a[0], dot.b[0], along);
+        out.y = mix(dot.a[1], dot.b[1], along);
+        out.size *= smooth(0, 0.04, along) * smooth(1, 0.96, along);
+      },
+    };
+  }
+
   /* About: the sea at night. */
   function sea() {
     const moon = { x: 0.52, y: 0.42, radius: 0.25 };
@@ -549,10 +598,11 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
     { name: 'building', ...building(), x: 0.715, y: 0.52, height: 0.415, width: 0.29, ground: '#1B3A30' },
     { name: 'code', ...code(), x: 0.715, y: 0.52, height: 0.39, width: 0.25, ground: '#1B3A30' },
     { name: 'phone', ...phone(), x: 0.715, y: 0.52, height: 0.47, width: 0.265, ground: '#1B3A30' },
+    { name: 'key', ...key(), x: 0.715, y: 0.52, height: 0.43, width: 0.255, ground: '#1B3A30' },
     { name: 'canopy', ...canopy(), x: 0.715, y: 0.57, height: 0.43, width: 0.265, ground: '#45231C' },
     { name: 'wheel', ...wheel(), x: 0.715, y: 0.52, height: 0.43, width: 0.27, ground: '#45231C' },
     { name: 'sea', ...sea(), x: 0.55, y: 0.56, height: 0.5, width: 0.38, ground: '#101C2A' },
   ];
 
-  return { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random };
+  return { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, clamp, mix, smooth, random };
 })();

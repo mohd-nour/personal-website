@@ -39,15 +39,19 @@
     'software',
     'sensei',
     'cell-analyzer',
+    'rsa',
     'engineering',
     'blower-wheel',
     'about',
   ].map((id) => document.getElementById(id));
-  const CHAPTER_OF = [0, 1, 2, 3, 3, 3, 4, 4, 5];
+  const CHAPTER_OF = [0, 1, 2, 3, 3, 3, 3, 4, 4, 5];
   const FIRST_PROJECT = 3;
 
-  // One drawing comes to life: phone.js draws the real thing over its dots.
-  const PHONE_AT = PICTURES.findIndex((picture) => picture.name === 'phone');
+  // Two drawings come to life: phone.js and key.js draw the real thing over their dots.
+  const LIVE = Object.entries({ phone: PHONE, key: KEY }).map(([name, scene]) => {
+    const at = PICTURES.findIndex((picture) => picture.name === name);
+    return { scene, at, picture: PICTURES[at], clock: 0 };
+  });
 
   const smallScreen = matchMedia('(max-width: 800px)');
   const narrowScreen = matchMedia('(max-width: 800px), (max-aspect-ratio: 19/20)');
@@ -153,14 +157,14 @@
     textHeight.strands = heading(chapters[2]);
     const about = find('.text', chapters.at(-1));
     textHeight.sea = about.offsetTop + about.offsetHeight;
-    // A project's picture leaves room for the longest text in its chapter.
+    // A project's picture leaves room for the names in its chapter and for its own text.
     PICTURES.forEach((picture, i) => {
       const chapter = chapters[CHAPTER_OF[i]];
       const details = findAll('.more', chapter);
       if (!details.length) return;
       const names = details.reduce((sum, more) => sum - more.offsetHeight, find('.projects', chapter).offsetHeight);
-      const longest = Math.max(...details.map((more) => more.firstElementChild.scrollHeight));
-      textHeight[picture.name] = heading(chapter) + 20 + names + longest;
+      const own = details[i - CHAPTER_OF.indexOf(CHAPTER_OF[i])].firstElementChild.scrollHeight;
+      textHeight[picture.name] = heading(chapter) + 20 + names + own;
     });
     placeLabels();
     if (arrival < 1) layGrid();
@@ -353,7 +357,7 @@
     const moveA = a.move || keepStill;
     const moveB = b.move || keepStill;
     const reach = Math.min(size.width, size.height) * 0.13;
-    const covered = phoneShown(position) === 1; // no dots may show around the phone's edges
+    const covered = LIVE.some((live) => shownOf(live, position) === 1); // no dots may show around the edges
 
     const count = covered ? 0 : COUNT;
 
@@ -418,21 +422,21 @@
     gl.drawArrays(gl.POINTS, 0, count);
   }
 
-  // The dots settle into the phone first, then the live one takes over in the same place.
-  const phoneShown = (position) => smooth(0.14, 0.02, Math.abs(position - PHONE_AT)) * smooth(0.93, 1, arrival);
-  let phoneClock = 0;
+  // The dots settle into the drawing first, then the live one takes over in the same place.
+  const shownOf = ({ at }, position) => smooth(0.14, 0.02, Math.abs(position - at)) * smooth(0.93, 1, arrival);
 
-  function drawPhone(position, elapsed) {
-    const shown = phoneShown(position);
-    PHONE.canvas.style.opacity = shown;
+  function drawLive(live, position, elapsed) {
+    const { scene } = live;
+    const shown = shownOf(live, position);
+    scene.canvas.style.opacity = shown;
     if (!shown) {
-      phoneClock = 0; // every visit starts from the beginning
-      if (Math.abs(position - PHONE_AT) > 1) PHONE.rest();
+      live.clock = 0; // every visit starts from the beginning
+      if (Math.abs(position - live.at) > 1) scene.rest();
       return;
     }
-    if (shown === 1) phoneClock += elapsed;
-    // Without motion, the still picture is the landscape at its highest.
-    PHONE.draw(place(PICTURES[PHONE_AT]), reducedMotion.matches ? 4.4 : phoneClock, time);
+    if (shown === 1) live.clock += elapsed;
+    // Without motion, each one stands still at its best moment.
+    scene.draw(place(live.picture), reducedMotion.matches ? scene.still : live.clock, time);
   }
 
   /* ---------- Every frame ---------- */
@@ -477,7 +481,7 @@
     const sinceDrawn = Math.min(0.1, (now - lastDrawn) / 1000);
     lastDrawn = now;
     draw(position, time);
-    drawPhone(position, playing && !calm ? sinceDrawn : 0);
+    for (const live of LIVE) drawLive(live, position, playing && !calm ? sinceDrawn : 0);
   }
 
   /* ---------- Controls ---------- */
@@ -529,7 +533,7 @@
     size = { width: 0, height: 0 };
     textState = '';
     if (tooSmall.matches) {
-      PHONE.rest();
+      for (const { scene } of LIVE) scene.rest();
       projects.forEach((project) => find('button', project).setAttribute('aria-expanded', 'true'));
     }
   }

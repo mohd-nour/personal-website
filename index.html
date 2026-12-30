@@ -37,6 +37,7 @@
   <script defer src="assets/js/portrait.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/drawings.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/phone.js" onerror="document.documentElement.classList.remove('js')"></script>
+  <script defer src="assets/js/key.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/site.js" onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body>
@@ -56,6 +57,7 @@
   <main>
     <canvas id="stage" role="img" aria-label="White dots that draw a portrait, then a different picture for each part of the page."></canvas>
     <canvas id="phone" aria-hidden="true"></canvas>
+    <div id="key" aria-hidden="true"><canvas></canvas><p></p></div>
 
     <section class="chapter" id="home">
       <div class="frame">
@@ -153,6 +155,7 @@
     <section class="chapter" id="software">
       <span class="anchor" id="sensei" style="--n: 1"></span>
       <span class="anchor" id="cell-analyzer" style="--n: 2"></span>
+      <span class="anchor" id="rsa" style="--n: 3"></span>
       <div class="frame">
         <div class="text">
           <h2>Software<span class="unseen"> projects</span></h2>
@@ -182,6 +185,16 @@
                   <p>An Android app that shows the cell you’re on, maps the signal as you walk, and tells you if a change made it better. It began as a course project at AUB. I rebuilt it to look and work like a field radio.</p>
                   <p class="soft">Kotlin, Jetpack Compose. <a href="https://github.com/mohd-nour/network-cell-analyzer-android">See the code<span class="unseen"> for Network Cell Analyzer</span></a></p>
                   <img class="photo" src="assets/network-cell-analyzer.webp" width="1200" height="1050" loading="lazy" alt="The app on a phone: a day of signal drawn in dots, a meter with two needles, a tuning dial and a knob.">
+                </div>
+              </div>
+            </li>
+            <li>
+              <h3><button type="button" aria-controls="about-rsa">RSA Encoder &amp; Decoder</button></h3>
+              <div class="more" id="about-rsa">
+                <div>
+                  <p>Send a message that only one person can open. Every key draws its own figure, and the black lines are the real encryption. It began as a university project. I rebuilt it and wrote the RSA by hand.</p>
+                  <p class="soft">JavaScript, WebGL. <a href="https://mohd-nour.github.io/rsa-encoder-decoder/">Try it<span class="unseen">: RSA Encoder &amp; Decoder</span></a> <a class="next" href="https://github.com/mohd-nour/rsa-encoder-decoder">See the code<span class="unseen"> for RSA Encoder &amp; Decoder</span></a></p>
+                  <img class="photo" src="assets/rsa-encoder-decoder.svg" width="1000" height="1000" loading="lazy" alt="The figure of one key: a thousand red lines across a circle, leaving three round openings.">
                 </div>
               </div>
             </li>
@@ -225,7 +238,7 @@
           <h2>About</h2>
           <p>I’m an engineer first, and I care about how things look and feel to use.</p>
           <p>I care about the planet too. I repair what I can and recycle the rest. When a part breaks, I’d rather design a new one than send the whole thing to landfill.</p>
-          <p>I don’t like waste at work either, so I keep things fast, efficient and tidy. This whole page is about 60 KB, smaller than most photos.</p>
+          <p>I don’t like waste at work either, so I keep things fast, efficient and tidy. This whole page is under 70 KB, smaller than most photos.</p>
           <p>Hiring, or building something? I’d like to hear about it.</p>
           <ul class="links">
             <li><a href="mailto:muhammadalarab@gmail.com">Email</a></li>
