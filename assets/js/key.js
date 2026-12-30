@@ -1,52 +1,52 @@
 /*
- * RSA Encoder & Decoder: a message being locked and opened again.
+ * RSA Encoder & Decoder: two people chatting through it.
  *
  * Drawn live on its own canvas, exactly over the dots that draw the same figure. The circle
  * holds every number from 0 to n, the public part of a key. The black lines are the real
  * calculation: locking raises the message to the power 65537 in 17 jumps, and opening takes
- * about 3,000 more and lands where it began. The line of text under the circle is the number
- * the calculation has reached. Then the figure folds into the one of the next key.
+ * about 3,000 more and lands where it began. A locked bubble shows the number the calculation
+ * has reached. Each message is locked with its reader's key, so for every reply the figure
+ * folds into the other person's.
  *
- * The three keys were made for this page and lock nothing else.
+ * Both keys were made for this page and lock nothing else.
  */
 const KEY = (() => {
   const E = 65537n;
+  // Lina's key and Sam's. Sam writes first, to Lina.
   const KEYS = [
     {
-      text: 'See you at eight',
       p: 0xfdf8e91775e74fbc77a31e28044a609e68ad8ad349c4cb03d20e809336dd837c1a34ba37b3fc262a7a38c9936ec698a235549a9bbb0c8a4106ec6a516c8b0a2347f4f70863bd49186970945ed73777f128c0c36ab03f55f83a09fa676c8bc986f5d1f22cc1c272e295ba3887bebbcbb96b53b2d8cb1e7d5af3d3ded4aed5135bn,
       q: 0xe4eb6b0676866497dcbad7ea9851750a09584698e10f15822f13c7a1d838471c0b9221fed11f7a243194de60884b844ba78c2c1e10cee411f5bab23e7200965c0e0482f70c54f92caeadc08705c10d6c45f835c4a16a8bec1ffa7dc3bb1b605f35d7f5656dcfef8f562b20c5c0910e07f5bef933c1c7ef30e4a74f39ca3d0595n,
     },
     {
-      text: 'She said yes',
       p: 0xe5fa355d863b3ef123e4458c8d4bb1212b2e09bee01f7953c5a2061b1b08e696ac2ce2ff25e75bd30e7b4d3285b9beb0efe3847497604cdc1ae9bc4f1964e8c5e69e3d366e658ba6d4cf23849b2ff96eb50f8b8b3e3927f89971fc0ab833195bd33bedb40919a1b09b1e023ae7572217755ea544bf9dd9b868c9a5a4a9b2d4fdn,
       q: 0xedd8c604388b1f68cbf453c6fc0405595311eed7d1a1b132a2c38b8abf5fdca18118c0a1927778751d9c56b3f944c8ea03ca7c26562b0ba631a5ea5085343414c461c0b0383760e978610469e2768be9d29d822c34eab4bcaea38f3c6b1e9f63c5edaba76fe8d8531ac4992cf1a832d606288b793e0f68c864fcbd99bf387201n,
     },
-    {
-      text: 'Bring the good coffee',
-      p: 0xc49e6aac11b2cf00ccc470afd18d723b74f3316fac9a1e4dda41b72ab9617841627670e4a3203a600caf9cf79f8368a9978d484ae93ec1d9616691b3f4795d0ea099bf9bdea406779f2fff4e7eee2dba54b8e60e58e7866500ada7f08eebdfb6cfdb63b67e106a4fcd41894059341ca51c5362ffdfb23c71a5cd4de7d13b907dn,
-      q: 0xcc71f222881c6e2811cf4ad9dd8c63e0640ece1e6f9c3aaa8d2da5f6ab19331fe0bbd4a65639c42b2f8ccde8fad7b28a4cee4e2cf08c425d3c618e29dd388a31fbe6ea7024b26c41e4d0aa0e7dd751a0810bc5f417b15f0adf77ef59be1f60daded0f2a4a542c7f48777f4f2be280794af0fe8d518d00642dba6adf351ec51d9n,
-    },
   ];
+
+  const CHAT = ['See you at eight?', 'Make it nine', 'I’ll bring dessert', 'Then come at eight'];
 
   const LINES = 1000;
   const TAU = Math.PI * 2;
   const PAPER = [0.957, 0.961, 0.957];
   const RED = [0.906, 0.204, 0.29];
   const INK = [0.11, 0.11, 0.11];
-  const REACH = 0.9; // half the canvas, on the scale of drawings.js
+  const REACH = 0.88; // half the canvas, on the scale of drawings.js
 
-  // When things happen, in seconds from the start of a key's turn.
-  const LOCK = [1.3, 3.5];
-  const CLEAR = [4.7, 5];
-  const OPEN = [5, 9.6];
-  const LANDED = 10.4;
-  const FOLD = [11.9, 13.6];
-  const STILL = 4.2; // locked: the picture for anyone who asked for less motion
+  // When things happen, in seconds from the start of a message.
+  const TYPE = [0.3, 0.8];
+  const LOCK = [0.95, 2.1];
+  const CLEAR = [2.3, 2.6];
+  const CROSS = [2.25, 2.85];
+  const OPEN = [2.85, 4.7];
+  const LANDED = 5.05;
+  const FOLD = [5.7, 6.5];
+  const STILL = 2.2; // locked: the picture for anyone who asked for less motion
 
   const box = document.querySelector('#key');
   const canvas = box.querySelector('canvas');
-  const line = box.querySelector('p');
+  const [earlier, bubble] = box.querySelectorAll('p');
+  const names = box.querySelectorAll('span');
   const gl = canvas.getContext('webgl', { antialias: false });
 
   /* ---------- The calculation ---------- */
@@ -254,23 +254,63 @@ const KEY = (() => {
     walk.sent = last;
   }
 
-  /* ---------- The text ---------- */
+  /* ---------- The chat ---------- */
 
   // The message turns into the number from its middle outwards, and back.
-  const DIGITS = 28;
-  let written = '';
-  function write(text, number, share) {
-    let shown = text;
-    if (share > 0) {
-      const digits = number.toString().slice(0, DIGITS);
-      const half = Math.round((share * DIGITS) / 2);
-      const words = text.padStart((DIGITS + text.length) >> 1).padEnd(DIGITS);
-      const [from, to] = [DIGITS / 2 - half, DIGITS / 2 + half];
-      shown = (words.slice(0, from) + digits.slice(from, to) + words.slice(to)).trim();
-    }
-    if (shown === written) return;
-    written = shown;
-    line.textContent = shown;
+  function scramble(text, number, share) {
+    if (!share) return text;
+    const digits = number.toString();
+    const middle = (text.length - 1) / 2;
+    return [...text].map((letter, i) => (Math.abs(i - middle) < share * (middle + 1) ? digits[i] : letter)).join('');
+  }
+
+  const shown = new Map();
+  document.fonts.ready.then(() => shown.clear()); // the typeface changes how wide text is
+  function write(element, text) {
+    if (shown.get(element)?.text === text) return shown.get(element);
+    element.textContent = text;
+    const size = { text, width: element.offsetWidth, height: element.offsetHeight };
+    shown.set(element, size);
+    return size;
+  }
+
+  // Sam's corner is the top left, Lina's the bottom right. `side` goes from 0 to 1 between them.
+  let corner;
+  function put(element, { width, height }, side, up = 0, size = 1, strength = 1) {
+    const x = mix(corner.left, corner.right - width, side);
+    const y = mix(corner.top, corner.bottom - height, side) + up;
+    element.style.transform = `translate(${x}px, ${y}px) scale(${size})`;
+    element.style.transformOrigin = side < 0.5 ? '0 100%' : '100% 100%';
+    element.style.opacity = strength;
+  }
+
+  function chat(now, at, number) {
+    const sender = now % 2;
+    const text = CHAT[now % CHAT.length];
+    const locked = smooth(...LOCK, at) * (1 - smooth(OPEN[1], LANDED, at));
+    const typed = Math.ceil(during(TYPE, at) * text.length);
+    const crossed = smooth(...CROSS, at);
+    // While someone is about to write, their bubble holds three dots.
+    const words = typed ? scramble(text.slice(0, typed), number, locked) : '• • •';
+    const size = write(bubble, words);
+    const red = smooth(LOCK[1] - 0.3, LOCK[1], at) * (1 - smooth(OPEN[1], LANDED, at));
+    bubble.style.background = `rgb(${PAPER.map((value, i) => Math.round(255 * mix(value, RED[i] * 0.94, red))).join(' ')})`;
+    bubble.style.color = red > 0.5 ? '#fff' : '#1c1c1c';
+
+    bubble.classList.toggle('lina', sender === 1);
+    earlier.classList.toggle('lina', sender === 0);
+
+    // The message before this one stays above or below until the reply has left.
+    const gap = size.height + corner.gap;
+    const back = now ? 1 - smooth(CROSS[0] - 0.2, CROSS[0] + 0.05, at) : 0;
+    const room = smooth(0, 0.2, at);
+    const pop = smooth(0.05, 0.25, at);
+    if (now) {
+      const before = write(earlier, CHAT[(now - 1) % CHAT.length]);
+      put(earlier, before, sender, sender ? -gap * room : 0, 1, back);
+    } else earlier.style.opacity = 0;
+    const under = sender ? 0 : gap * (now ? 1 - crossed : 0);
+    put(bubble, size, mix(sender, 1 - sender, crossed), under, mix(0.6, 1, pop), pop);
   }
 
   /* ---------- Every frame ---------- */
@@ -283,12 +323,22 @@ const KEY = (() => {
     const width = up * REACH * 2;
     const ratio = Math.min(devicePixelRatio || 1, 3, 2400 / width);
     box.style.transform = `translate(${x - width / 2}px, ${y - up * DISC.y - width / 2}px)`;
-    const state = `${up} ${ratio}`;
+    const state = `${x} ${up} ${ratio}`;
     if (state === fitted) return;
     fitted = state;
     canvas.width = canvas.height = Math.round(width * ratio);
     box.style.width = `${width}px`;
-    box.style.setProperty('--up', `${up}px`);
+    // The chat may use the whole width of a phone.
+    const letters = clamp(up * 0.052, 13.5, 26);
+    box.style.setProperty('--letters', `${letters}px`);
+    const across = Math.min(Math.max(up, 185), x - 16);
+    const down = up * 0.92 + letters * 0.4;
+    const name = letters * 1.5;
+    const middle = width / 2;
+    corner = { left: middle - across, right: middle + across, top: middle - down + name, bottom: middle + down - name, gap: letters * 0.35 };
+    names[0].style.transform = `translate(${corner.left}px, ${middle - down}px)`;
+    names[1].style.transform = `translate(${corner.right}px, ${middle + down}px) translate(-100%, -100%)`;
+    shown.clear();
     radius = up * DISC.radius * ratio;
     // Lines keep the same weight against the circle on every screen.
     scale = Math.max(ratio * 0.6, radius / 330);
@@ -302,7 +352,7 @@ const KEY = (() => {
     const now = Math.floor(clock / FOLD[1]);
     const at = clock - now * FOLD[1];
     if (now !== turn) begin(now);
-    if (at > LOCK[0]) work(at > OPEN[0] ? 1e9 : 4);
+    if (at > TYPE[1]) work(at > OPEN[0] ? 1e9 : 4);
 
     const { places, numbers, lock } = walk;
     const opened = places.length - 1;
@@ -366,16 +416,13 @@ const KEY = (() => {
 
     round(null, radius + scale, INK, 1, 2 * scale);
     // The message is a black dot, the locked one a red dot.
-    const there = smooth(0.5, 0.9, at) * (1 - smooth(FOLD[0], FOLD[0] + 0.3, at));
+    const there = smooth(LOCK[0] - 0.3, LOCK[0], at) * (1 - smooth(FOLD[0], FOLD[0] + 0.3, at));
     const size = 9 * scale;
     round(places[0], size * there, INK, there);
     if (locking === lock) round(places[lock], size, RED, 1 - smooth(...[OPEN[1], LANDED], at));
     if (gone > 0 && gone < 1) round(places[0], size + gone * 60 * scale, INK, 1 - gone, 2.4 * scale);
 
-    const { text } = KEYS[(at > (FOLD[0] + FOLD[1]) / 2 ? now + 1 : now) % KEYS.length];
-    const asNumber = smooth(0.9, LOCK[0], at) * (1 - smooth(OPEN[1], LANDED, at));
-    write(text, numbers[Math.min(opened, Math.round(head))], asNumber);
-    line.style.opacity = 1 - smooth(FOLD[0], FOLD[0] + 0.4, at) + smooth(FOLD[1] - 0.4, FOLD[1], at);
+    chat(now, at, numbers[Math.min(opened, Math.round(head))]);
   }
 
   // Let go of the canvas while the figure is out of sight.

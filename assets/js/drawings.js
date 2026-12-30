@@ -501,11 +501,10 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, clamp, mix, smooth
    * draws the real one over it, so both use the same circle and the same shapes. The numbers
    * of a shape come from its key, as they do in the project itself.
    */
-  const DISC = { y: 0.17, radius: 0.82 };
+  const DISC = { y: 0, radius: 0.8 };
   const SHAPES = [
     { times: 4, waves: 3, depth: 0.966, folds: 4, swing: 0.0988, phase: 0.5755, turn: 0.7313 },
     { times: 3, waves: 4, depth: 0.5637, folds: 5, swing: 0.0962, phase: 0.6681, turn: 0.2375 },
-    { times: 4, waves: 4, depth: 1.0114, folds: 3, swing: 0.1565, phase: 0.5614, turn: 0.4511 },
   ];
 
   function key() {
@@ -598,7 +597,7 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, clamp, mix, smooth
     { name: 'building', ...building(), x: 0.715, y: 0.52, height: 0.415, width: 0.29, ground: '#1B3A30' },
     { name: 'code', ...code(), x: 0.715, y: 0.52, height: 0.39, width: 0.25, ground: '#1B3A30' },
     { name: 'phone', ...phone(), x: 0.715, y: 0.52, height: 0.47, width: 0.265, ground: '#1B3A30' },
-    { name: 'key', ...key(), x: 0.715, y: 0.52, height: 0.43, width: 0.255, ground: '#1B3A30' },
+    { name: 'key', ...key(), x: 0.715, y: 0.48, height: 0.43, width: 0.255, ground: '#1B3A30' },
     { name: 'canopy', ...canopy(), x: 0.715, y: 0.57, height: 0.43, width: 0.265, ground: '#45231C' },
     { name: 'wheel', ...wheel(), x: 0.715, y: 0.52, height: 0.43, width: 0.27, ground: '#45231C' },
     { name: 'sea', ...sea(), x: 0.55, y: 0.56, height: 0.5, width: 0.38, ground: '#101C2A' },
