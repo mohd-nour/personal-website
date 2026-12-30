@@ -36,6 +36,7 @@
   </script>
   <script defer src="assets/js/portrait.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/drawings.js" onerror="document.documentElement.classList.remove('js')"></script>
+  <script defer src="assets/js/phone.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/site.js" onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body>
@@ -54,6 +55,7 @@
 
   <main>
     <canvas id="stage" role="img" aria-label="White dots that draw a portrait, then a different picture for each part of the page."></canvas>
+    <canvas id="phone" aria-hidden="true"></canvas>
 
     <section class="chapter" id="home">
       <div class="frame">
@@ -177,8 +179,9 @@
               <h3><button type="button" aria-controls="about-cell-analyzer">Network Cell Analyzer</button></h3>
               <div class="more" id="about-cell-analyzer">
                 <div>
-                  <p>An Android app that shows which cell tower your phone is using, and how strong and clear the signal is.</p>
-                  <p class="soft">Java, built at AUB. <a href="https://github.com/mohd-nour/network-cell-analyzer-android">See the code<span class="unseen"> for Network Cell Analyzer</span></a></p>
+                  <p>An Android app that shows the cell you’re on, maps the signal as you walk, and tells you if a change made it better. It began as a course project at AUB. I rebuilt it to look and work like a field radio.</p>
+                  <p class="soft">Kotlin, Jetpack Compose. <a href="https://github.com/mohd-nour/network-cell-analyzer-android">See the code<span class="unseen"> for Network Cell Analyzer</span></a></p>
+                  <img class="photo" src="assets/network-cell-analyzer.webp" width="1200" height="1050" loading="lazy" alt="The app on a phone: a day of signal drawn in dots, a meter with two needles, a tuning dial and a knob.">
                 </div>
               </div>
             </li>
@@ -222,7 +225,7 @@
           <h2>About</h2>
           <p>I’m an engineer first, and I care about how things look and feel to use.</p>
           <p>I care about the planet too. I repair what I can and recycle the rest. When a part breaks, I’d rather design a new one than send the whole thing to landfill.</p>
-          <p>I don’t like waste at work either, so I keep things fast, efficient and tidy. This whole page is about 45 KB, smaller than most photos.</p>
+          <p>I don’t like waste at work either, so I keep things fast, efficient and tidy. This whole page is about 60 KB, smaller than most photos.</p>
           <p>Hiring, or building something? I’d like to hear about it.</p>
           <ul class="links">
             <li><a href="mailto:muhammadalarab@gmail.com">Email</a></li>

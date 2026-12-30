@@ -400,31 +400,98 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
     };
   }
 
-  /* Network Cell Analyzer: three towers. Each dot belongs to its nearest one. */
-  function cells() {
-    const towers = [[-0.42, 0.42], [0.62, 0.12], [-0.1, -0.62]];
-    const step = 0.0262;
+  /*
+   * Network Cell Analyzer: the app's main screen on a phone lying on a table. phone.js
+   * then draws the running app over it, so both use the same measurements: pixels of the
+   * phone's front, 1401 by 2976, turned 33 degrees and seen from above.
+   */
+  function phone() {
+    const turn = (33 * Math.PI) / 180;
+    const [cos, sin, tilt] = [Math.cos(turn), Math.sin(turn), Math.cos((44 * Math.PI) / 180)];
+    const add = (x, y, rest, down = 0) => {
+      const u = x - 700.5;
+      const v = y - 1488;
+      dots.push({
+        x: (u * cos - v * sin) / 1301,
+        y: 0.044 - down - (tilt * (u * sin + v * cos)) / 1301,
+        ...rest,
+      });
+    };
+    // Whether a point is inside a rounded frame that starts `inset` from the phone's edge.
+    const inside = (x, y, inset, corner) => {
+      const dx = Math.abs(x - 700.5) - (700.5 - inset - corner);
+      const dy = Math.abs(y - 1488) - (1488 - inset - corner);
+      return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) < corner;
+    };
+    const within = (x, y, left, top, right, bottom) => x > left && x < right && y > top && y < bottom;
+    // Signal over a day: two good stretches with a dead spot between them.
+    const signal = (t) => 0.52 + 0.16 * Math.sin(t * 13 - 1.4) + 0.07 * Math.sin(t * 31) - 0.62 * Math.exp(-(((t - 0.62) / 0.075) ** 2));
+
     const dots = [];
-    for (let row = 0; row < 96; row++) {
-      for (let column = 0; column < 108; column++) {
-        const x = (column + (row % 2 ? 0.5 : 0) - 54) * step;
-        const y = (row - 48) * step * 0.866;
-        const fromCentre = Math.hypot(x * 0.86, y);
-        if (fromCentre > 1.02) continue;
-        const [nearest, second] = towers.map(([a, b]) => Math.hypot(x - a, y - b)).sort((a, b) => a - b);
-        const border = smooth(0, 0.055, second - nearest);
-        const edge = mix(0.35, 1, smooth(1.02, 0.6, fromCentre));
-        dots.push({ x, y, distance: nearest, strength: border * edge });
+    const step = 24.4;
+    for (let y = step / 2; y < 2976; y += step) {
+      for (let x = step / 2; x < 1401; x += step) {
+        if (!inside(x, y, 60, 192) || Math.hypot(x - 700, y - 168) < 50) continue;
+        let base = 0.0054;
+        if (within(x, y, 125, 250, 1275, 1235)) {
+          const t = (x - 125) / 1150;
+          add(x, y, { t, level: (1235 - y) / 985, chart: signal(t) });
+          continue;
+        }
+        if (within(x, y, 540, 1350, 1275, 1840)) {
+          add(x, y, { needle: Math.atan2(x - 912, 1830 - y), reach: Math.hypot(x - 912, 1830 - y) });
+          continue;
+        }
+        if (within(x, y, 60, 1890, 1341, 2100)) base = Math.abs(x - 797) < 14 && y < 1960 ? 0.007 : 0;
+        else if (within(x, y, 130, 1470, 420, 1590)) base = 0.0014;
+        else if (within(x, y, 125, 2160, 720, 2325)) base = x < 422 ? 0.0042 : 0.0072;
+        else if (Math.hypot(x - 1016, y - 2400) < 130) base = 0.0076;
+        else if (within(x, y, 95, 2660, 1300, 2830)) base = x < 400 ? 0.0042 : (x - 95) % 300 < 24 ? 0 : 0.0072;
+        add(x, y, { base });
       }
     }
+    // The metal frame, and its side towards the viewer.
+    const edge = (inset, corner, count, rest, down, from = 0, to = 1) => {
+      const straight = [1401 - 2 * inset - 2 * corner, 2976 - 2 * inset - 2 * corner];
+      const quarter = (corner * Math.PI) / 2;
+      const round = 2 * (straight[0] + straight[1]) + 4 * quarter;
+      for (let i = 0; i < count; i++) {
+        // Clockwise from the top left, along a side and then round its corner.
+        let along = mix(from, to, i / count) * round;
+        for (let side = 0; side < 4; side++) {
+          const length = straight[side % 2];
+          if (along > length + quarter) {
+            along -= length + quarter;
+            continue;
+          }
+          const bend = Math.max(0, along - length) / corner;
+          const forward = Math.min(along, length) - length / 2 + Math.sin(bend) * corner;
+          const out = straight[(side + 1) % 2] / 2 + Math.cos(bend) * corner;
+          const [x, y] = [[forward, -out], [out, forward], [-forward, out], [-out, -forward]][side];
+          add(x + 700.5, y + 1488, rest, down);
+          break;
+        }
+      }
+    };
+    edge(10, 242, 420, { base: 0.0062 }, 0);
+    for (const down of [0.03, 0.058, 0.086]) edge(6, 246, 250, { base: 0.0048 }, down, 0.12, 0.83);
+
     return {
       dots,
+      // The chart breathes, and the needle wavers like a real one.
       move(dot, time, out) {
-        const wave = 0.5 + 0.5 * Math.sin(dot.distance * 30 - time * 1.5);
-        const signal = 0.0022 + 0.0098 * wave * Math.exp(-dot.distance * 1.15);
         out.x = dot.x;
         out.y = dot.y;
-        out.size = (dot.distance < 0.035 ? 0.0125 : signal) * dot.strength;
+        out.size = dot.base;
+        if (dot.chart !== undefined) {
+          const height = dot.chart + 0.035 * Math.sin(time * 0.9 + dot.t * 9);
+          out.size = mix(0.0054, 0.0018, smooth(0.03, -0.03, dot.level - height));
+        } else if (dot.needle !== undefined) {
+          const swing = 0.42 + 0.07 * Math.sin(time * 1.3) + 0.04 * Math.sin(time * 3.1);
+          const off = Math.abs(dot.needle - swing) * dot.reach;
+          const arc = Math.abs(dot.reach - 350);
+          out.size = dot.reach < 60 || (dot.reach < 340 && off < 15) || (arc < 13 && Math.abs(dot.needle) < 0.9) ? 0 : 0.0078;
+        }
       },
     };
   }
@@ -481,7 +548,7 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, clamp, mix, smooth, random } = (
     { name: 'strands', ...strands(), x: 0.5, y: 0.5, height: 0.4, width: 0.3, ground: '#17394A' },
     { name: 'building', ...building(), x: 0.715, y: 0.52, height: 0.415, width: 0.29, ground: '#1B3A30' },
     { name: 'code', ...code(), x: 0.715, y: 0.52, height: 0.39, width: 0.25, ground: '#1B3A30' },
-    { name: 'cells', ...cells(), x: 0.715, y: 0.53, height: 0.415, width: 0.27, ground: '#1B3A30' },
+    { name: 'phone', ...phone(), x: 0.715, y: 0.52, height: 0.47, width: 0.265, ground: '#1B3A30' },
     { name: 'canopy', ...canopy(), x: 0.715, y: 0.57, height: 0.43, width: 0.265, ground: '#45231C' },
     { name: 'wheel', ...wheel(), x: 0.715, y: 0.52, height: 0.43, width: 0.27, ground: '#45231C' },
     { name: 'sea', ...sea(), x: 0.55, y: 0.56, height: 0.5, width: 0.38, ground: '#101C2A' },

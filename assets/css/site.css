@@ -220,7 +220,16 @@ nav {
   padding: 4px 0;
 }
 
+.photo {
+  display: block;
+  width: 100%;
+  max-width: 25em;
+  height: auto;
+  margin-top: 16px;
+}
+
 #stage,
+#phone,
 #pause,
 #loader {
   display: none;
@@ -324,6 +333,20 @@ nav {
 
 .js.wide #about p {
   max-width: 31em;
+}
+
+/* The running phone sits exactly on its dots, behind the text. Placed by phone.js. */
+.js #phone {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: block;
+  opacity: 0;
+}
+
+/* Only the plain document needs a picture of it. */
+.js .photo {
+  display: none;
 }
 
 /*

@@ -46,6 +46,9 @@
   const CHAPTER_OF = [0, 1, 2, 3, 3, 3, 4, 4, 5];
   const FIRST_PROJECT = 3;
 
+  // One drawing comes to life: phone.js draws the real thing over its dots.
+  const PHONE_AT = PICTURES.findIndex((picture) => picture.name === 'phone');
+
   const smallScreen = matchMedia('(max-width: 800px)');
   const narrowScreen = matchMedia('(max-width: 800px), (max-aspect-ratio: 19/20)');
   const tooSmall = matchMedia('(orientation: landscape) and (max-height: 500px), (max-width: 340px)');
@@ -350,8 +353,11 @@
     const moveA = a.move || keepStill;
     const moveB = b.move || keepStill;
     const reach = Math.min(size.width, size.height) * 0.13;
+    const covered = phoneShown(position) === 1; // no dots may show around the phone's edges
 
-    for (let i = 0; i < COUNT; i++) {
+    const count = covered ? 0 : COUNT;
+
+    for (let i = 0; i < count; i++) {
       const dotA = a.sorted[i];
       moveA(dotA, time, from, view);
       let x = placeA.x + from.x * placeA.across;
@@ -409,7 +415,24 @@
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(resolution, width, height);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, buffer);
-    gl.drawArrays(gl.POINTS, 0, COUNT);
+    gl.drawArrays(gl.POINTS, 0, count);
+  }
+
+  // The dots settle into the phone first, then the live one takes over in the same place.
+  const phoneShown = (position) => smooth(0.14, 0.02, Math.abs(position - PHONE_AT)) * smooth(0.93, 1, arrival);
+  let phoneClock = 0;
+
+  function drawPhone(position, elapsed) {
+    const shown = phoneShown(position);
+    PHONE.canvas.style.opacity = shown;
+    if (!shown) {
+      phoneClock = 0; // every visit starts from the beginning
+      if (Math.abs(position - PHONE_AT) > 1) PHONE.rest();
+      return;
+    }
+    if (shown === 1) phoneClock += elapsed;
+    // Without motion, the still picture is the landscape at its highest.
+    PHONE.draw(place(PICTURES[PHONE_AT]), reducedMotion.matches ? 4.4 : phoneClock, time);
   }
 
   /* ---------- Every frame ---------- */
@@ -451,8 +474,10 @@
     const idleFrame = playing && !calm && moves && now - lastDrawn > 15;
     if (state === drawn && !idleFrame) return;
     drawn = state;
+    const sinceDrawn = Math.min(0.1, (now - lastDrawn) / 1000);
     lastDrawn = now;
     draw(position, time);
+    drawPhone(position, playing && !calm ? sinceDrawn : 0);
   }
 
   /* ---------- Controls ---------- */
@@ -487,7 +512,10 @@
   });
 
   // Text heights change once the typeface arrives.
-  document.fonts.ready.then(() => (size = { width: 0, height: 0 }));
+  document.fonts.ready.then(() => {
+    size = { width: 0, height: 0 };
+    PHONE.clear();
+  });
 
   // The loader waits for the typeface, but not for long. Scrolling, tapping or typing hurries it.
   Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1500))]).then(() => (loaded = true));
@@ -501,6 +529,7 @@
     size = { width: 0, height: 0 };
     textState = '';
     if (tooSmall.matches) {
+      PHONE.rest();
       projects.forEach((project) => find('button', project).setAttribute('aria-expanded', 'true'));
     }
   }
