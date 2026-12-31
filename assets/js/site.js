@@ -1,9 +1,9 @@
 /*
  * The page.
  *
- * One fixed canvas sits behind the text. Scrolling moves a position along the
- * list of pictures: 0 is the portrait, 1 the ladder, and so on. Between two
- * whole numbers, the same dots are on their way from one picture to the next.
+ * One fixed canvas sits behind the text. The page is a row of scenes, and Next, a swipe,
+ * the wheel or an arrow key goes from one to another. A scene has a picture, and the dots
+ * of the last picture travel into it. The four steps of the career share the ladder.
  *
  * The page opens on the loader: the same dots in an even grid. Once everything is
  * here, the grid empties from left to right and its dots form the first picture.
@@ -27,31 +27,43 @@
   const frames = chapters.map((chapter) => find('.frame', chapter));
   const navLinks = findAll('nav a');
   const pauseButton = find('#pause');
+  const backButton = find('#back');
+  const nextButton = find('#next');
   const themeColour = find('meta[name="theme-color"]');
   const steps = findAll('.steps > li');
   const skills = findAll('.skills > li');
   const projects = findAll('.projects > li');
 
-  // Where each picture after the first begins, and the chapter each one belongs to.
-  const starts = [
-    'career',
-    'skills',
-    'software',
-    'sensei',
-    'cell-analyzer',
-    'rsa',
-    'engineering',
-    'blower-wheel',
-    'about',
-  ].map((id) => document.getElementById(id));
+  // The chapter each picture belongs to.
   const CHAPTER_OF = [0, 1, 2, 3, 3, 3, 3, 4, 4, 5];
   const FIRST_PROJECT = 3;
 
-  // Two drawings come to life: phone.js and key.js draw the real thing over their dots.
-  const LIVE = Object.entries({ phone: PHONE, key: KEY }).map(([name, scene]) => {
+  // Every scene: its address, its picture, its name on the Next button, and its step on the ladder.
+  const SCENES = [
+    ['home', 0, 'Start'],
+    ['career', 1, 'Career', 0],
+    ['career', 1, 'Degree', 1],
+    ['career', 1, 'Certificate', 2],
+    ['career', 1, 'Murex', 3],
+    ['skills', 2, 'Skills'],
+    ['software', 3, 'Strataform'],
+    ['qr-classroom', 4, 'QR Classroom'],
+    ['cell-analyzer', 5, 'Network Cell Analyzer'],
+    ['rsa', 6, 'RSA Encoder & Decoder'],
+    ['engineering', 7, 'Solar canopy'],
+    ['blower-wheel', 8, 'Blower wheel'],
+    ['about', 9, 'About'],
+  ].map(([id, picture, name, step]) => ({ id, picture, name, step }));
+  const LADDER = 1;
+
+  // Three drawings come to life: hall.js, phone.js and key.js draw the real thing over their dots.
+  const LIVE = Object.entries({ hall: HALL, phone: PHONE, key: KEY }).map(([name, scene]) => {
     const at = PICTURES.findIndex((picture) => picture.name === name);
-    return { scene, at, picture: PICTURES[at], clock: 0 };
+    return { scene, at, picture: PICTURES[at], clock: 0, ready: 0, built: 1 };
   });
+  // The class photo is in 3D and has to be fetched and built first. `built` fades it in.
+  const PHOTO = LIVE.find(({ scene }) => scene === HALL);
+  PHOTO.built = 0;
 
   const smallScreen = matchMedia('(max-width: 800px)');
   const narrowScreen = matchMedia('(max-width: 800px), (max-aspect-ratio: 19/20)');
@@ -129,6 +141,8 @@
   let size = { width: 0, height: 0 };
 
   const MENU = () => (smallScreen.matches ? 88 : 76);
+  // On narrow screens Back and Next have a row of their own under the text.
+  const controlsHeight = () => (view.narrow ? find('#controls').offsetHeight + 14 : 0);
 
   // Heights come from the CSS small viewport, so a phone's address bar never causes a jump.
   function readSize() {
@@ -137,9 +151,10 @@
     if (width === size.width && height === size.height) return false;
     size = { width, height };
     view.narrow = narrowScreen.matches;
-    root.classList.toggle('compact', smallScreen.matches && height < 620);
+    root.classList.toggle('compact', smallScreen.matches && height < 700);
     root.classList.toggle('wide', !view.narrow);
     const sea = PICTURES.at(-1);
+    root.style.setProperty('--controls', `${controlsHeight()}px`);
     view.stretch = view.narrow ? 1 : (width * 0.42) / Math.min(height * sea.height, width * sea.width);
 
     const career = chapters[1];
@@ -147,7 +162,7 @@
     const notesHeight = () => Math.max(...steps.map((step) => find('.notes', step).offsetHeight));
     // On narrow screens the details are as large as the ladder's own space allows.
     let notesSize = clamp(width * 0.058, 20, 30);
-    const room = height - MENU() - heading(career) - 330;
+    const room = height - MENU() - heading(career) - 330 - controlsHeight();
     do career.style.setProperty('--notes-size', `${notesSize}px`);
     while (view.narrow && notesHeight() > room && --notesSize >= 14);
     const notes = notesHeight();
@@ -176,7 +191,11 @@
   function place(picture) {
     const { width, height } = size;
     if (!view.narrow) {
-      const scale = Math.min(height * picture.height, width * picture.width);
+      let scale = Math.min(height * picture.height, width * picture.width);
+      // On low windows the ring leaves room for Lina's name above Next.
+      if (picture.name === 'key') scale = Math.min(scale, (height - 140) / 1.92);
+      // The code in the corner of the class photo stays above Next as well.
+      if (picture.name === 'hall') scale = Math.min(scale, (height - 180) / 1.95);
       if (picture.name === 'sea') {
         const y = Math.max(height * picture.y, textHeight.sea + 36 + scale * 0.04);
         return { x: width * picture.x, y, across: scale * view.stretch, up: scale, dot: scale };
@@ -185,12 +204,13 @@
     }
     const margin = Math.max(20, width * 0.033);
     const top = MENU();
-    const free = (text) => height - text - margin - top;
+    const free = (text) => height - text - margin - top - controlsHeight();
     if (picture.name === 'sea') {
-      const scale = width * 0.62;
-      // The moon stays below the links.
-      const y = Math.max(height * 0.66, textHeight.sea + 24 + scale * 0.67);
-      return { x: width * 0.42, y, across: scale, up: scale, dot: scale };
+      // The moon stays below the links, and the sea above Back and Next.
+      const room = height - controlsHeight() - 34 - textHeight.sea - 20;
+      const scale = clamp(room / 0.67, width * 0.3, width * 0.62);
+      const y = Math.max(height * 0.66, textHeight.sea + 20 + scale * 0.67);
+      return { x: width * 0.42, y, across: Math.max(scale, width * 0.42), up: scale, dot: width * 0.62 };
     }
     if (picture.name === 'ladder') {
       const up = Math.max(105, (free(textHeight.ladder) - 64) / 1.72);
@@ -213,13 +233,14 @@
     const ladder = place(PICTURES[1]);
     const strands = place(PICTURES[2]);
     const inset = frames[1].offsetLeft;
+    const middle = view.narrow ? 13 : find('h3', skills[0]).offsetHeight / 2; // of a label's first line
     const put = (element, x, y) => {
       element.style.left = `${x - inset}px`;
       element.style.top = `${y}px`;
     };
     steps.forEach((step, i) => {
       const x = view.narrow ? 0.27 * ladder.across + 16 : 0.47 * ladder.across + 48;
-      put(find('.label', step), ladder.x + x, ladder.y - RUNG_HEIGHTS[i] * ladder.up - 13);
+      put(find('.label', step), ladder.x + x, ladder.y - RUNG_HEIGHTS[i] * ladder.up - middle);
     });
     // Wide screens: the details sit between the margin and the rung they belong to, level with it.
     const left = frames[1].offsetLeft + find('.text', chapters[1]).offsetLeft;
@@ -233,40 +254,28 @@
     });
     skills.forEach((skill, i) => {
       const x = 0.4 * strands.across + (view.narrow ? 16 : 64);
-      put(skill, strands.x + x, strands.y - STRAND_HEIGHTS[i] * strands.up - (view.narrow ? 13 : 16));
+      put(skill, strands.x + x, strands.y - STRAND_HEIGHTS[i] * strands.up - middle);
     });
   }
 
   /* ---------- Text ---------- */
 
-  const scrolledTo = () => {
-    const screen = canvas.clientHeight;
-    return starts.reduce(
-      (sum, start) => sum + clamp(1.02 - start.getBoundingClientRect().top / (screen * 0.9)),
-      0,
-    );
-  };
-
   let textState = '';
-  function updateText(target) {
-    const picture = Math.round(target);
-    const nearest = CHAPTER_OF[picture];
-    const first = CHAPTER_OF.indexOf(nearest);
-    const last = CHAPTER_OF.lastIndexOf(nearest);
-    const chapter = target >= first - 0.07 && target <= last + 0.3 ? nearest : -1;
-
-    const intoCareer = -starts[0].getBoundingClientRect().top / (canvas.clientHeight * 1.35);
-    view.climb = clamp(intoCareer) * 3;
-    if (reducedMotion.matches) view.climb = Math.round(view.climb);
+  function updateText() {
+    const { picture } = SCENES[scene];
+    const [leaving, coming] = [CHAPTER_OF[from], CHAPTER_OF[to]];
+    // The old text leaves as the dots set off, and the new one arrives a little before them.
+    let chapter = coming;
+    if (leaving !== coming && progress < 0.3) chapter = -1;
     const step = Math.min(3, Math.floor(view.climb + 0.12));
 
-    const state = `${chapter} ${picture} ${step}`;
+    const state = `${chapter} ${scene} ${to} ${step}`;
     if (state === textState) return;
     textState = state;
 
     chapters.forEach((element, i) => element.classList.toggle('away', i !== chapter));
     navLinks.forEach((link, i) => {
-      if (i === nearest - 1) link.setAttribute('aria-current', 'true');
+      if (i === CHAPTER_OF[picture] - 1) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     });
     steps.forEach((element, i) => {
@@ -276,11 +285,48 @@
     // Each chapter keeps one project open: the one on screen, or the closest to it.
     projects.forEach((element, i) => {
       const own = FIRST_PROJECT + i;
-      const open = own === clamp(picture, CHAPTER_OF.indexOf(CHAPTER_OF[own]), CHAPTER_OF.lastIndexOf(CHAPTER_OF[own]));
+      const open = own === clamp(to, CHAPTER_OF.indexOf(CHAPTER_OF[own]), CHAPTER_OF.lastIndexOf(CHAPTER_OF[own]));
       element.classList.toggle('open', open);
       find('button', element).setAttribute('aria-expanded', String(open));
     });
     themeColour.content = PICTURES[picture].ground;
+    backButton.classList.toggle('gone', scene === 0);
+    nextButton.textContent = scene === SCENES.length - 1 ? 'Start again' : `Next: ${SCENES[scene + 1].name}`;
+  }
+
+  /* ---------- Scenes ---------- */
+
+  const TRAVEL = 0.85; // seconds from one picture to the next
+  const sceneAt = (hash) => Math.max(0, SCENES.findIndex(({ id }) => `#${id}` === hash));
+  let scene = sceneAt(location.hash);
+  let from = SCENES[scene].picture;
+  let to = from;
+  let progress = 1; // how far the dots are on their way
+  view.climb = SCENES[scene].step ?? 0;
+
+  function go(next) {
+    if (tooSmall.matches || !SCENES[next]) return;
+    scene = next;
+    if (sceneAt(location.hash) !== sceneAt(`#${SCENES[scene].id}`)) history.replaceState(null, '', `#${SCENES[scene].id}`);
+  }
+
+  function travel(elapsed, calm) {
+    const { picture, step } = SCENES[scene];
+    // Someone in a hurry: finish this trip quickly, then set off to where they want to be.
+    if (progress < 1) progress = Math.min(1, progress + (elapsed / TRAVEL) * (to === picture ? 1 : 3.5));
+    if (calm) progress = 1;
+    if (progress === 1) {
+      from = to;
+      if (to !== picture) {
+        to = picture;
+        progress = calm ? 1 : 0;
+        if (calm) from = to;
+        if (picture === LADDER) view.climb = step;
+      }
+    }
+    if (step === undefined || to !== LADDER) return;
+    if (calm || Math.abs(step - view.climb) < 0.002) view.climb = step;
+    else view.climb += (step - view.climb) * (1 - Math.exp(-elapsed * 6));
   }
 
   /* ---------- Drawing ---------- */
@@ -335,10 +381,11 @@
     resolution = gl.getUniformLocation(program, 'resolution');
   }
 
-  const from = { x: 0, y: 0, size: 0 };
-  const to = { x: 0, y: 0, size: 0 };
+  let shownGround = '';
+  const start = { x: 0, y: 0, size: 0 };
+  const end = { x: 0, y: 0, size: 0 };
 
-  function draw(position, time) {
+  function draw(time) {
     const ratio = Math.min(devicePixelRatio || 1, 2);
     const width = Math.floor(canvas.clientWidth * ratio);
     const height = Math.floor(canvas.clientHeight * ratio);
@@ -347,38 +394,36 @@
       canvas.height = height;
     }
 
-    const index = Math.min(Math.floor(position), PICTURES.length - 1);
-    const progress = position - index;
-    const travelling = progress > 0 && index < PICTURES.length - 1;
-    const a = PICTURES[index];
-    const b = PICTURES[Math.min(index + 1, PICTURES.length - 1)];
+    const travelling = progress < 1;
+    const a = PICTURES[from];
+    const b = PICTURES[to];
     const placeA = place(a);
     const placeB = place(b);
     const moveA = a.move || keepStill;
     const moveB = b.move || keepStill;
     const reach = Math.min(size.width, size.height) * 0.13;
-    const covered = LIVE.some((live) => shownOf(live, position) === 1); // no dots may show around the edges
+    const covered = LIVE.some((live) => shownOf(live) === 1); // no dots may show around the edges
 
     const count = covered ? 0 : COUNT;
 
     for (let i = 0; i < count; i++) {
       const dotA = a.sorted[i];
-      moveA(dotA, time, from, view);
-      let x = placeA.x + from.x * placeA.across;
-      let y = placeA.y - from.y * placeA.up;
-      let radius = dotA.spare || from.x > placeA.cut ? 0 : from.size * placeA.dot;
+      moveA(dotA, time, start, view);
+      let x = placeA.x + start.x * placeA.across;
+      let y = placeA.y - start.y * placeA.up;
+      let radius = dotA.spare || start.x > placeA.cut ? 0 : start.size * placeA.dot;
 
       if (travelling) {
         const dotB = b.sorted[i];
-        moveB(dotB, time, to, view);
-        const t = smooth(0, 1, (progress - delay[i] * 0.42) / 0.58);
+        moveB(dotB, time, end, view);
+        const t = smooth(0, 1, (progress - delay[i] * 0.3) / 0.7);
         const arc = Math.sin(t * Math.PI);
         const bend = (delay[(i * 13) % COUNT] - 0.5) * 0.5 * arc;
-        const dx = placeB.x + to.x * placeB.across - x;
-        const dy = placeB.y - to.y * placeB.up - y;
+        const dx = placeB.x + end.x * placeB.across - x;
+        const dy = placeB.y - end.y * placeB.up - y;
         x += dx * t - dy * bend;
         y += dy * t + dx * bend - arc * size.height * 0.03;
-        radius = mix(radius, dotB.spare || to.x > placeB.cut ? 0 : to.size * placeB.dot, t);
+        radius = mix(radius, dotB.spare || end.x > placeB.cut ? 0 : end.size * placeB.dot, t);
       }
 
       if (arrival < 1) {
@@ -413,7 +458,8 @@
     const colour = a.rgb.map((value, i) =>
       mix(firstGround[i], mix(value, b.rgb[i], smooth(0.15, 0.85, progress)), smooth(0, 0.7, arrival)),
     );
-    root.style.setProperty('--ground', `rgb(${colour.map((value) => Math.round(value * 255)).join(' ')})`);
+    const ground = `rgb(${colour.map((value) => Math.round(value * 255)).join(' ')})`;
+    if (ground !== shownGround) root.style.setProperty('--ground', (shownGround = ground));
     gl.viewport(0, 0, width, height);
     gl.clearColor(...colour, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -423,25 +469,54 @@
   }
 
   // The dots settle into the drawing first, then the live one takes over in the same place.
-  const shownOf = ({ at }, position) => smooth(0.14, 0.02, Math.abs(position - at)) * smooth(0.93, 1, arrival);
+  const shownOf = ({ at, built }) => {
+    const there = at === to ? smooth(0.86, 0.98, progress) : at === from ? smooth(0.14, 0.02, progress) : 0;
+    return there * smooth(0.93, 1, arrival) * built;
+  };
 
-  function drawLive(live, position, elapsed) {
-    const { scene } = live;
-    const shown = shownOf(live, position);
-    scene.canvas.style.opacity = shown;
+  // Close enough to be next: in the same chapter, or one scene away. The portrait counts too: it
+  // stands still, so nobody sees the browser stop to compile what it needs on a first visit.
+  const isClose = ({ at }) => {
+    const { picture } = SCENES[scene];
+    return at === from || at === to || CHAPTER_OF[at] === CHAPTER_OF[picture] || Math.abs(at - picture) === 1 || !picture;
+  };
+
+  // The first frame of each part of a live drawing is slow. They are drawn out of sight while a
+  // close scene stands still, one at a time, so the dots never wait for them.
+  let settled = 0;
+  function prepare(now, elapsed) {
+    if (HALL.ready()) PHOTO.built = PHOTO.at === to && progress > 0.86 ? Math.min(1, PHOTO.built + elapsed / 0.3) : 1;
+    const { picture, step = view.climb } = SCENES[scene];
+    if (progress < 1 || arrival < 1 || view.climb !== step) settled = now;
+    if (now - settled < 250) return;
+    // The photo's hall is fetched and built while a picture stands still on the way to it: the
+    // ladder, or the photo's own dots. Pictures that move would stumble.
+    if (!HALL.ready() && (picture === LADDER || picture === PHOTO.at)) HALL.work();
+    const live = LIVE.find((each) => isClose(each) && each.built === 1 && !shownOf(each) && each.ready < each.scene.parts.length);
+    if (!live) return;
+    settled = now - 100;
+    live.scene.draw(place(live.picture), live.scene.parts[live.ready++], time);
+  }
+
+  function drawLive(live, elapsed) {
+    const { scene: drawing, at } = live;
+    const shown = shownOf(live);
+    drawing.canvas.style.opacity = shown;
     if (!shown) {
       live.clock = 0; // every visit starts from the beginning
-      if (Math.abs(position - live.at) > 1) scene.rest();
+      if (!isClose(live)) {
+        drawing.rest();
+        live.ready = 0;
+      }
       return;
     }
     if (shown === 1) live.clock += elapsed;
     // Without motion, each one stands still at its best moment.
-    scene.draw(place(live.picture), reducedMotion.matches ? scene.still : live.clock, time);
+    drawing.draw(place(live.picture), reducedMotion.matches ? drawing.still : live.clock, time);
   }
 
   /* ---------- Every frame ---------- */
 
-  let position = -1;
   let time = 8;
   let last = 0;
   let lastDrawn = 0;
@@ -453,13 +528,14 @@
     const elapsed = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (tooSmall.matches) return;
-    if (readSize()) drawn = '';
+    if (readSize()) {
+      drawn = '';
+      for (const live of LIVE) live.ready = 0;
+    }
 
-    const target = scrolledTo();
-    updateText(target);
-    if (calm) position = Math.round(target);
-    else if (position < 0 || Math.abs(target - position) < 0.0015) position = target;
-    else position += (target - position) * (1 - Math.exp(-elapsed * 8));
+    travel(elapsed, calm);
+    updateText();
+    prepare(now, elapsed);
 
     const wanted = pointer.over && !calm ? 1 : 0;
     pointer.force += (wanted - pointer.force) * (1 - Math.exp(-elapsed * 6));
@@ -471,17 +547,17 @@
     }
 
     // Draw when something changed. If only the picture's own movement changed, 60 times a second is enough.
-    const index = Math.floor(position);
-    const moves = PICTURES[index].move || position > index;
+    const moves = PICTURES[to].move || progress < 1 || LIVE.some(({ at }) => at === to);
     const near = pointer.force > 0.002 ? `${pointer.force.toFixed(3)} ${pointer.x} ${pointer.y}` : '';
-    const state = `${position} ${view.climb} ${near} ${devicePixelRatio} ${canvas.clientHeight}`;
+    const state = `${from} ${to} ${progress} ${view.climb} ${near} ${devicePixelRatio} ${canvas.clientHeight} ${PHOTO.built}`;
     const idleFrame = playing && !calm && moves && now - lastDrawn > 15;
     if (state === drawn && !idleFrame) return;
+    if (now - lastDrawn < 7) return; // fast screens: more than 120 or so a second looks no smoother
     drawn = state;
     const sinceDrawn = Math.min(0.1, (now - lastDrawn) / 1000);
     lastDrawn = now;
-    draw(position, time);
-    for (const live of LIVE) drawLive(live, position, playing && !calm ? sinceDrawn : 0);
+    draw(time);
+    for (const live of LIVE) drawLive(live, playing && !calm ? sinceDrawn : 0);
   }
 
   /* ---------- Controls ---------- */
@@ -491,14 +567,74 @@
     pauseButton.textContent = playing ? 'Pause motion' : 'Play motion';
   });
 
+  const sceneOf = (picture) => SCENES.findIndex((each) => each.picture === picture);
   projects.forEach((project, i) => {
-    find('button', project).addEventListener('click', () => starts[FIRST_PROJECT - 1 + i].scrollIntoView());
+    find('button', project).addEventListener('click', () => go(sceneOf(FIRST_PROJECT + i)));
+  });
+
+  backButton.addEventListener('click', () => go(scene - 1));
+  nextButton.addEventListener('click', () => go((scene + 1) % SCENES.length));
+
+  findAll('header a').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      if (tooSmall.matches || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      if (link.hash !== location.hash) history.pushState(null, '', link.hash);
+      go(sceneAt(link.hash));
+    });
+  });
+  addEventListener('popstate', () => go(sceneAt(location.hash)));
+
+  addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const onButton = event.target.closest?.('a, button');
+    const forward = ['ArrowRight', 'ArrowDown', 'PageDown'].includes(event.key) || (event.key === ' ' && !onButton);
+    if (forward) go(scene + 1);
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) go(scene - 1);
+    else if (event.key === 'Home') go(0);
+    else if (event.key === 'End') go(SCENES.length - 1);
+  });
+
+  // One turn of the wheel is one scene. A trackpad keeps sending small turns after the fingers
+  // have left it, so its next one counts only after a pause or a clearly stronger push.
+  let lastWheel = 0;
+  let lastPush = 0;
+  let lastStep = 0;
+  addEventListener(
+    'wheel',
+    (event) => {
+      if (event.ctrlKey) return;
+      const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      const push = Math.abs(delta);
+      const now = event.timeStamp; // when the wheel turned, even if the page was busy
+      // A mouse wheel clicks in whole steps, further apart than a trackpad's stream.
+      const notch = event.wheelDelta && event.wheelDelta % 120 === 0 && now - lastWheel > 60;
+      const fresh = notch || now - lastWheel > 160 || push > lastPush * 1.6 + 8;
+      lastWheel = now;
+      lastPush = Math.max(push, lastPush * 0.9); // fades, as uneven turns are not new pushes
+      if (!fresh || push < 4 || now - lastStep < (notch ? 200 : 600)) return;
+      lastStep = now;
+      go(scene + Math.sign(delta));
+    },
+    { passive: true },
+  );
+
+  let touch = null;
+  addEventListener('touchstart', ({ touches }) => (touch = touches.length === 1 ? touches[0] : null), { passive: true });
+  addEventListener('touchend', ({ changedTouches: [finger] }) => {
+    if (!touch) return;
+    const [dx, dy] = [touch.clientX - finger.clientX, touch.clientY - finger.clientY];
+    touch = null;
+    const swipe = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+    if (Math.abs(swipe) > 45) go(scene + Math.sign(swipe));
   });
 
   // Tabbing to a link in a chapter that is out of view brings the chapter with it.
   find('main').addEventListener('focusin', (event) => {
     const chapter = event.target.closest('.chapter');
-    if (chapter.classList.contains('away')) chapter.scrollIntoView();
+    if (!chapter.classList.contains('away')) return;
+    const project = projects.indexOf(event.target.closest('.projects > li'));
+    go(sceneOf(project < 0 ? CHAPTER_OF.indexOf(chapters.indexOf(chapter)) : FIRST_PROJECT + project));
   });
 
   addEventListener('pointermove', (event) => {
@@ -521,7 +657,7 @@
     PHONE.clear();
   });
 
-  // The loader waits for the typeface, but not for long. Scrolling, tapping or typing hurries it.
+  // The loader waits for the typeface, but not for long. The wheel, a tap or a key hurries it.
   Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1500))]).then(() => (loaded = true));
   for (const event of ['wheel', 'touchstart', 'keydown']) {
     addEventListener(event, () => (hurry = true), { once: true, passive: true });

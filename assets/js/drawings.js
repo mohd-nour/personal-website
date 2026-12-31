@@ -7,7 +7,7 @@
  * A picture that moves also has a move(dot, time, out, view) function, which
  * writes the dot's current x, y and size into `out`.
  */
-const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, clamp, mix, smooth, random } = (() => {
+const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, HALL_PLAN, HALL_CODE, clamp, mix, smooth, random } = (() => {
   const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (from, to, v) => {
@@ -354,50 +354,63 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, clamp, mix, smooth
     };
   }
 
-  /* Sensei: a pattern like the code students scan, with a scan line passing over it. */
-  function code() {
-    const cells = 21;
-    const cell = 1.9 / cells;
-    const filled = new Set();
-    const key = (x, y) => x + y * cells;
-    for (const [left, top] of [[0, 0], [14, 0], [0, 14]]) {
-      for (let y = 0; y < 7; y++) {
-        for (let x = 0; x < 7; x++) {
-          const edge = x === 0 || y === 0 || x === 6 || y === 6;
-          const centre = x > 1 && x < 5 && y > 1 && y < 5;
-          if (edge || centre) filled.add(key(left + x, top + y));
+  /*
+   * QR Classroom: a class photo with the code students scan in its corner. hall.js then
+   * draws the live one over it, so both use the same plan. y goes down here.
+   */
+  const HALL_PLAN = {
+    frame: { left: -0.97, right: 0.97, top: -0.93, bottom: 0.93 },
+    photo: { left: -0.9, right: 0.9, top: -0.86, bottom: 0.56 },
+    card: { left: 0.43, top: 0.42, size: 0.6 },
+    // From the back to the front: the top of the desk, and the radius of a head.
+    rows: [{ desk: -0.315, size: 0.1 }, { desk: -0.012, size: 0.112 }, { desk: 0.375, size: 0.128 }],
+  };
+  HALL_PLAN.seats = [0.256, 0.287, 0.327].flatMap((gap, row) => [-2, -1, 0, 1, 2].map((i) => ({ row, x: i * gap })));
+
+  // A real code for the address of the app, one number for each row of squares.
+  const HALL_CODE = { size: 29 };
+  HALL_CODE.rows = '8toynz 4j1mpt 6gy5i5 6gj13x 6h9pwd 4j583l 8tz2pr 12eww 7bu0l2 78c0kp 3oidwe 1b5q92 76pryj a7c74 135e4f 707qii 7grwxu 10t33d 57wwwz 10gh77 5n4gl0 109w7 8tttua 4iuo0s 6gdskz 6h86t8 6gn44d 4jcp36 8u1k16'
+    .split(' ')
+    .map((row) => [...parseInt(row, 36).toString(2).padStart(HALL_CODE.size, '0')].map(Number));
+
+  function hall() {
+    const { frame, photo, card, rows, seats } = HALL_PLAN;
+    const inside = (x, y, { left, right, top, bottom }) => x > left && x < right && y > top && y < bottom;
+    const near = (x, y, width, height) => (x / width) ** 2 + (y / height) ** 2 < 1;
+
+    // How bright the picture is at a point, from the front to the back.
+    function light(x, y) {
+      const [column, row] = [x - card.left, y - card.top].map((v) => Math.floor(((v / card.size - 0.065) / 0.87) * HALL_CODE.size));
+      if (inside(x, y, { left: card.left, right: card.left + card.size, top: card.top, bottom: card.top + card.size })) {
+        return HALL_CODE.rows[row]?.[column] ? 0.12 : 1;
+      }
+      if (!inside(x, y, frame)) return 0;
+      if (!inside(x, y, photo)) return 1;
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const { desk, size } = rows[i];
+        if (y > desk) return y < desk + size * 0.26 ? 0.95 : 0.62;
+        for (const seat of seats) {
+          if (seat.row !== i) continue;
+          const [dx, dy] = [x - seat.x, y - (desk - size * 1.78)];
+          if (near(dx, dy - size * 0.16, size * 0.8, size * 0.8)) return 0.85;
+          if (near(dx, dy, size * 1.08, size * 1.1)) return 0.16;
+          if (dy > size && Math.abs(dx) < size * 0.75) return 0.5;
         }
       }
+      return 0.36;
     }
+
+    const step = 0.0232;
     const dots = [];
-    for (let y = 0; y < cells; y++) {
-      for (let x = 0; x < cells; x++) {
-        const corner = (x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12);
-        if (!corner && random() < 0.5) filled.add(key(x, y));
-        const on = filled.has(key(x, y));
-        const perSide = on ? 5 : 2;
-        for (let j = 0; j < perSide; j++) {
-          for (let i = 0; i < perSide; i++) {
-            dots.push({
-              x: -0.95 + (x + (i + 0.5) / perSide) * cell,
-              y: 0.95 - (y + (j + 0.5) / perSide) * cell,
-              base: on ? 0.007 : 0.0024,
-              boost: on ? 0.42 : 1.4,
-            });
-          }
-        }
+    for (let row = 0; row * step < 2; row++) {
+      for (let column = 0; column * step < 2.06; column++) {
+        const x = (column + (row % 2) / 2) * step - 1;
+        const y = row * step - 0.93;
+        const value = light(x, y);
+        if (value) dots.push({ x, y: -y, size: step * (0.1 + 0.4 * value) });
       }
     }
-    return {
-      dots,
-      move(dot, time, out) {
-        const line = 1.25 - ((time * 0.32) % 3.4);
-        const distance = (dot.y - line) * 7;
-        out.x = dot.x;
-        out.y = dot.y;
-        out.size = dot.base * (1 + Math.exp(-distance * distance) * dot.boost);
-      },
-    };
+    return { dots };
   }
 
   /*
@@ -594,14 +607,14 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, clamp, mix, smooth
     { name: 'portrait', ...portrait(), x: 0.715, y: 0.5, height: 0.5, width: 0.3, ground: '#14242E' },
     { name: 'ladder', ...ladder(), x: 0.5, y: 0.5, height: 0.4, width: 0.3, ground: '#3A2A1E' },
     { name: 'strands', ...strands(), x: 0.5, y: 0.5, height: 0.4, width: 0.3, ground: '#17394A' },
-    { name: 'building', ...building(), x: 0.715, y: 0.52, height: 0.415, width: 0.29, ground: '#1B3A30' },
-    { name: 'code', ...code(), x: 0.715, y: 0.52, height: 0.39, width: 0.25, ground: '#1B3A30' },
-    { name: 'phone', ...phone(), x: 0.715, y: 0.52, height: 0.47, width: 0.265, ground: '#1B3A30' },
+    { name: 'building', ...building(), x: 0.715, y: 0.48, height: 0.415, width: 0.29, ground: '#1B3A30' },
+    { name: 'hall', ...hall(), x: 0.715, y: 0.47, height: 0.4, width: 0.262, ground: '#1B3A30' },
+    { name: 'phone', ...phone(), x: 0.715, y: 0.49, height: 0.47, width: 0.265, ground: '#1B3A30' },
     { name: 'key', ...key(), x: 0.715, y: 0.48, height: 0.43, width: 0.255, ground: '#1B3A30' },
     { name: 'canopy', ...canopy(), x: 0.715, y: 0.57, height: 0.43, width: 0.265, ground: '#45231C' },
-    { name: 'wheel', ...wheel(), x: 0.715, y: 0.52, height: 0.43, width: 0.27, ground: '#45231C' },
+    { name: 'wheel', ...wheel(), x: 0.715, y: 0.49, height: 0.43, width: 0.27, ground: '#45231C' },
     { name: 'sea', ...sea(), x: 0.55, y: 0.56, height: 0.5, width: 0.38, ground: '#101C2A' },
   ];
 
-  return { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, clamp, mix, smooth, random };
+  return { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, HALL_PLAN, HALL_CODE, clamp, mix, smooth, random };
 })();

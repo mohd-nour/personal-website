@@ -32,7 +32,6 @@
 html {
   background: var(--ground);
   color: var(--ink);
-  scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -207,6 +206,48 @@ nav {
   margin-top: 6px;
 }
 
+.github {
+  display: inline-block;
+  margin: -8px 0 -8px 2px;
+  padding: 8px;
+  color: var(--ink);
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.github svg {
+  width: 1.4em;
+  height: 1.4em;
+  transition: transform var(--quick) var(--ease);
+}
+
+.github:hover svg {
+  transform: scale(1.15);
+}
+
+/* The way into a project that runs on the web, in that project's own colour. */
+.visit {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 9px 14px 10px;
+  border-radius: 3px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: max(16px, var(--small) * 0.9);
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.visit:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.visit:focus-visible {
+  outline-offset: -5px;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;
@@ -229,9 +270,10 @@ nav {
 }
 
 #stage,
+#hall,
 #phone,
 #key,
-#pause,
+#controls,
 #loader {
   display: none;
 }
@@ -239,9 +281,34 @@ nav {
 /*
  * ---------- With the drawings ----------
  *
- * Each chapter is a tall block holding one screen of sticky text. Chapters
- * overlap by a screen, so one text leaves exactly where the next arrives.
+ * Every chapter covers the screen, and site.js shows one at a time.
  */
+
+.js,
+.js body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* Wide windows: text grows with the window, so it reads as well on a big screen. */
+.js.wide {
+  --title: clamp(20px, min(2.05vw, 4.1vh), 46px);
+  --body: clamp(18px, min(1.55vw, 3.2vh), 35px);
+  --small: clamp(16px, min(1.25vw, 2.6vh), 28px);
+}
+
+.js.wide :is(header, #controls) {
+  font-size: max(16px, var(--small) * 0.9);
+}
+
+.js.wide .projects {
+  max-width: min(27.5em, 42vw);
+  line-height: 1.42;
+}
+
+.js.wide .links {
+  font-size: calc(var(--body) * 1.1);
+}
 
 .js header {
   position: fixed;
@@ -265,47 +332,19 @@ nav {
 }
 
 .js .chapter {
-  position: relative;
+  position: fixed;
+  inset: 0;
   padding: 0 var(--margin);
 }
 
-.js .chapter + .chapter {
-  margin-top: -100vh;
-}
-
-.js #home {
-  height: 210vh;
-}
-
-.js #career {
-  height: 360vh;
-}
-
-.js #skills {
-  height: 220vh;
-}
-
-.js #software {
-  height: 565vh;
-}
-
-.js #engineering {
-  height: 335vh;
-}
-
-.js #about {
-  height: 104vh;
-}
-
 .js .frame {
-  position: sticky;
-  top: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   height: 100vh;
   height: 100svh;
-  padding-bottom: var(--margin);
+  padding-bottom: calc(var(--margin) + var(--controls, 0px));
 }
 
 .js .text {
@@ -322,11 +361,6 @@ nav {
   pointer-events: auto;
 }
 
-.js .anchor {
-  position: absolute;
-  top: calc(var(--n) * 115vh);
-}
-
 .js #about .frame {
   justify-content: flex-start;
   padding-top: clamp(84px, 15vh, 180px);
@@ -336,7 +370,8 @@ nav {
   max-width: 31em;
 }
 
-/* The running phone sits exactly on its dots, behind the text. Placed by phone.js. */
+/* The class photo and the running phone sit exactly on their dots, behind the text. Placed by hall.js and phone.js. */
+.js #hall,
 .js #phone {
   position: fixed;
   top: 0;
@@ -388,10 +423,6 @@ nav {
   border-radius: 1.1em 1.1em 0.3em 1.1em;
 }
 
-.next {
-  margin-left: 0.7em;
-}
-
 /* Only the plain document needs pictures of them. */
 .js .photo {
   display: none;
@@ -432,7 +463,7 @@ nav {
 
 .js .notes {
   position: absolute;
-  top: calc(100% - var(--margin) - var(--notes, 0px));
+  top: calc(100% - var(--margin) - var(--controls, 0px) - var(--notes, 0px));
   left: 0;
   max-width: 24em;
   margin-top: 0;
@@ -510,23 +541,43 @@ nav {
   padding: 0 2px 14px 0;
 }
 
-.js #pause {
+.js .visit {
+  margin: 0 0 16px;
+}
+
+.js #controls {
   position: fixed;
   z-index: 3;
-  right: calc(var(--margin) - 12px);
+  right: var(--margin);
   bottom: calc(var(--margin) - 8px);
-  display: block;
-  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--small);
+}
+
+#controls button {
+  padding: 10px 14px;
   border-radius: 3px;
   background: var(--ground);
-  font-size: var(--small);
   cursor: pointer;
 }
 
-#pause:hover {
+#controls button:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.22em;
+}
+
+#controls #next {
+  margin-left: 6px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 500;
+}
+
+#controls .gone {
+  display: none;
 }
 
 /*
@@ -582,11 +633,11 @@ nav {
   }
 }
 
-.js :is(header, #pause) {
+.js :is(header, #controls) {
   transition: opacity 0.4s;
 }
 
-.js:is(.loading, .arriving) :is(header, .text, #pause) {
+.js:is(.loading, .arriving) :is(header, .text, #controls) {
   opacity: 0;
 }
 
@@ -664,11 +715,38 @@ nav {
     font-size: 19px;
   }
 
-  .js #pause {
+  /* Back and Next get a row of their own, in reach of the thumb. */
+  .js #controls {
+    right: var(--margin);
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: var(--margin);
+  }
+
+  #controls button {
+    padding: 13px 16px;
+  }
+
+  #controls #back {
+    padding-left: 0;
+  }
+
+  #controls #next {
+    flex: 1;
+    margin-left: 0;
+    text-align: center;
+  }
+
+  .js #controls #pause {
+    position: fixed;
     top: 14px;
-    bottom: auto;
+    right: calc(var(--margin) - 12px);
     padding: 6px 12px;
     font-size: 15px;
+  }
+
+  /* Next leads through the projects, so only the open one is named. */
+  .js .projects > li:not(.open) h3 {
+    display: none;
   }
 }
 
@@ -717,10 +795,6 @@ nav {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   *,
   *::before,
   *::after {

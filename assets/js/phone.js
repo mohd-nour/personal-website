@@ -800,12 +800,12 @@ const PHONE = (() => {
     ctx.roundRect(inset, inset, WIDTH - 2 * inset, HEIGHT - 2 * inset, radius);
   }
 
-  function shell(ctx) {
-    // The shadow on the table. The shape that casts it is far outside the canvas.
+  // The shadow on the table. The shape that casts it is far outside the canvas.
+  function shadow(ctx) {
     for (const [x, y, blur, strength] of [[-60, 90, 95, 0.5], [-20, 34, 30, 0.5]]) {
       ctx.save();
       outline(ctx, 0, 6);
-      const away = canvas.width * 3;
+      const away = ctx.canvas.width * 3;
       const at = ctx.getTransform();
       at.e -= away;
       ctx.setTransform(at);
@@ -819,8 +819,22 @@ const PHONE = (() => {
       ctx.fill();
       ctx.restore();
     }
+  }
 
-    // The metal side, one thin slice above the other.
+  function shell(ctx) {
+    // A soft shadow looks the same drawn at a quarter of the size, for a fraction of the work.
+    const small = document.createElement('canvas');
+    small.width = Math.ceil(canvas.width / 4);
+    small.height = Math.ceil(canvas.height / 4);
+    const full = { S, middle };
+    S /= 4;
+    middle = { x: middle.x / 4, y: middle.y / 4 };
+    shadow(small.getContext('2d'));
+    ({ S, middle } = full);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(small, 0, 0, small.width * 4, small.height * 4);
+
+    // The metal side, one thin slice above the other. Only the rim of a slice is ever seen.
     const slices = Math.ceil(DEPTH * UP * S * 1.5);
     for (let i = 0; i < slices; i++) {
       const z = (DEPTH * i) / (slices - 1);
@@ -836,8 +850,9 @@ const PHONE = (() => {
         metal.addColorStop(stop, `hsl(150 3% ${clamp(light + more, 18, 98)}%)`);
       }
       outline(ctx, z, inset);
+      ctx.roundRect(inset + 70, inset + 70, WIDTH - 2 * inset - 140, HEIGHT - 2 * inset - 140, CORNER - 70);
       ctx.fillStyle = metal;
-      ctx.fill();
+      ctx.fill('evenodd');
       // Power and volume keys.
       if (z > 52 && z < 112) {
         const rim = Math.min(z - 52, 112 - z);
@@ -993,6 +1008,9 @@ const PHONE = (() => {
     fitted = '';
   }
 
+  // The moment each page is first seen: every one has a big still part to draw.
+  const parts = pages.map((_, i) => pages.slice(0, i).reduce((sum, page) => sum + page.seconds, 0.1));
+
   // Without motion, the still picture is the landscape at its highest.
-  return { canvas, still: 4.4, draw, rest, clear };
+  return { canvas, still: 4.4, parts, draw, rest, clear };
 })();

@@ -439,5 +439,5 @@ const KEY = (() => {
     canvas.addEventListener('webglcontextrestored', setUp);
   }
 
-  return { canvas: box, still: STILL, draw, rest };
+  return { canvas: box, still: STILL, parts: [0, STILL], draw, rest };
 })();
