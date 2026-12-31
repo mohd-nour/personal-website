@@ -133,55 +133,88 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, HALL_PLAN, HALL_CO
     };
   }
 
-  /* Strataform: an apartment building, with lights going on and off. */
-  function building() {
-    const floors = 15;
-    const flats = 7;
-    const width = 0.2;
-    const height = 0.128;
-    const left = (-flats * width) / 2;
-    const bottom = -0.96;
-    const dots = [];
-    for (let floor = 0; floor < floors; floor++) {
-      for (let flat = 0; flat < flats; flat++) {
-        const chance = random();
-        for (let j = 0; j < 5; j++) {
-          for (let i = 0; i < 8; i++) {
-            dots.push({
-              x: left + flat * width + 0.027 + i * 0.0209,
-              y: bottom + floor * height + 0.03 + j * 0.0205,
-              home: chance > 0.42,
-              phase: chance * 40,
-            });
-          }
-        }
-      }
-    }
-    for (let floor = 0; floor <= floors; floor++) {
-      for (let i = 0; i <= 112; i++) {
-        dots.push({
-          x: left - 0.03 + (i * (flats * width + 0.06)) / 112,
-          y: bottom + floor * height,
-          line: 0.0042,
-        });
-      }
-    }
-    for (let i = 0; i < 260; i++) {
-      dots.push({ x: -0.94 + (i * 1.88) / 260, y: bottom - 0.03, line: 0.0035 });
-    }
-    return {
-      dots,
-      move(dot, time, out) {
-        out.x = dot.x;
-        out.y = dot.y;
-        if (dot.line) out.size = dot.line;
-        else if (dot.home) {
-          out.size = mix(0.0042, 0.0092, smooth(-0.92, -0.72, Math.sin(time * 0.35 + dot.phase)));
-        } else {
-          out.size = mix(0.0024, 0.0088, smooth(0.8, 0.95, Math.sin(time * 0.28 + dot.phase)));
-        }
-      },
+  /*
+   * Strataform: a laptop and a phone, as the film in desk.js shows them. Every dot looks along
+   * a ray from the camera of that film, and is as bright as what the ray meets first.
+   * One unit of the scene is 100 millimetres.
+   */
+  function desk() {
+    const sum = (p, q, share = 1) => p.map((value, i) => value + q[i] * share);
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const unit = (p) => p.map((value) => value / Math.hypot(...p));
+    const [eye, target, half] = [[0.32, 1.7, 13], [0.32, 1.1, 0.7], 0.125];
+    const ahead = unit(sum(target, eye, -1));
+    const right = unit(cross(ahead, [0, 1, 0]));
+    const above = cross(right, ahead);
+
+    // Where a ray meets a flat surface, measured across and down from its corner.
+    const surface = (origin, across, down) => {
+      const facing = cross(across, down);
+      return (ray) => {
+        const far = dot(sum(origin, eye, -1), facing) / dot(ray, facing);
+        const spot = sum(sum(eye, ray, far), origin, -1);
+        return [dot(spot, across), dot(spot, down)];
+      };
     };
+    const inside = ([x, y], left, top, right_, bottom) => x > left && x < right_ && y > top && y < bottom;
+
+    const [wide, deep, thick, tall, angle] = [3.126, 2.212, 0.13, 2.17, 1.66];
+    const [rise, back] = [Math.sin(angle), Math.cos(angle)];
+    const X = [1, 0, 0];
+    const lid = surface([-wide / 2, thick + rise * tall, back * tall], X, [0, -rise, -back]);
+    const deck = surface([-wide / 2, thick, 0], X, [0, 0, 1]);
+    const front = surface([-wide / 2, thick, deep], X, [0, -1, 0]);
+    const side = surface([-wide / 2, thick, 0], [0, 0, 1], [0, -1, 0]);
+    const glass = surface([1, 1.55, 2.6], X, [0, -1, 0]);
+
+    // How bright the picture is along a ray, from the front to the back.
+    function light(ray) {
+      let at = glass(ray);
+      const [dx, dy] = [Math.abs(at[0] - 0.36) - 0.24, Math.abs(at[1] - 0.75) - 0.63];
+      const edge = Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - 0.12;
+      if (edge < 0) {
+        if (edge > -0.035) return 0.95;
+        // In pixels of the app from here on, as in desk/screens.js.
+        at = at.map((value) => (value - 0.028) / 0.00207);
+        if (inside(at, 16, 176, 108, 212)) return 1; // what the unit owes
+        if (inside(at, 16, 241, 304, 305) || inside(at, 16, 317, 304, 377)) return 0.4;
+        return at[1] > 618 ? 0.4 : 0.1;
+      }
+      if (edge < 0.035) return 0; // a gap, so the phone stands clear of the laptop
+      at = lid(ray);
+      if (inside(at, 0, 0, wide, tall)) {
+        if (!inside(at, 0.03, 0.03, wide - 0.03, tall)) return 0.95;
+        at = at.map((value) => (value - 0.05) / 0.00249);
+        if (inside(at, 1008, 170, 1166, 214)) return 1; // the button
+        if (inside(at, 275, 146, 790, 178) || inside(at, 269, 566, 420, 598)) return 0.9;
+        if (inside(at, 269, 622, 1171, 646)) return at[0] < 460 ? 1 : 0.7; // the cash
+        const ring = Math.hypot(at[0] - 806, at[1] - 428);
+        if (ring > 38 && ring < 56) return 0.95; // the expenses
+        if (inside(at, 250, 104, 1190, 278) || inside(at, 250, 293, 712, 513) || inside(at, 727, 293, 1190, 513) || inside(at, 250, 527, 1190, 732)) return 0.34;
+        if (inside(at, 8, 198, 215, 230)) return 0.8; // the chosen place
+        return at[0] < 224 && at[1] > 30 ? 0.22 : 0.1;
+      }
+      at = deck(ray);
+      if (inside(at, 0, 0, wide, deep)) {
+        if (inside(at, 0.2, 0.24, wide - 0.2, 1.36)) return 0.24;
+        return inside(at, 0.9, 1.4, wide - 0.9, 2.18) ? 0.5 : 0.7;
+      }
+      if (inside(front(ray), 0, 0, wide, thick) || inside(side(ray), 0, 0, deep, thick)) return 0.4;
+      return 0;
+    }
+
+    const step = 0.0212;
+    const dots = [];
+    for (let row = 0; row * step < 1.9; row++) {
+      for (let column = 0; column * step < 2.7; column++) {
+        const x = (column + (row % 2) / 2) * step - 1.45;
+        const y = 0.9 - row * step;
+        const value = light(unit(sum(sum(ahead, right, x * half), above, y * half)));
+        if (value) dots.push({ x, y, size: step * (0.08 + 0.42 * value) });
+      }
+    }
+    return { dots };
   }
 
   /*
@@ -607,7 +640,7 @@ const { PICTURES, RUNG_HEIGHTS, STRAND_HEIGHTS, DISC, SHAPES, HALL_PLAN, HALL_CO
     { name: 'portrait', ...portrait(), x: 0.715, y: 0.5, height: 0.5, width: 0.3, ground: '#14242E' },
     { name: 'ladder', ...ladder(), x: 0.5, y: 0.5, height: 0.4, width: 0.3, ground: '#3A2A1E' },
     { name: 'strands', ...strands(), x: 0.5, y: 0.5, height: 0.4, width: 0.3, ground: '#17394A' },
-    { name: 'building', ...building(), x: 0.715, y: 0.48, height: 0.415, width: 0.29, ground: '#1B3A30' },
+    { name: 'desk', ...desk(), x: 0.75, y: 0.48, height: 0.46, width: 0.197, ground: '#1B3A30' },
     { name: 'hall', ...hall(), x: 0.715, y: 0.47, height: 0.4, width: 0.262, ground: '#1B3A30' },
     { name: 'phone', ...phone(), x: 0.715, y: 0.49, height: 0.47, width: 0.265, ground: '#1B3A30' },
     { name: 'key', ...key(), x: 0.715, y: 0.48, height: 0.43, width: 0.255, ground: '#1B3A30' },

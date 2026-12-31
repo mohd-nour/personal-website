@@ -36,6 +36,7 @@
   </script>
   <script defer src="assets/js/portrait.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/drawings.js" onerror="document.documentElement.classList.remove('js')"></script>
+  <script defer src="assets/js/desk.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/hall.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/phone.js" onerror="document.documentElement.classList.remove('js')"></script>
   <script defer src="assets/js/key.js" onerror="document.documentElement.classList.remove('js')"></script>
@@ -60,6 +61,7 @@
 
   <main>
     <canvas id="stage" role="img" aria-label="White dots that draw a portrait, then a different picture for each part of the page."></canvas>
+    <canvas id="desk" aria-hidden="true"></canvas>
     <canvas id="hall" aria-hidden="true"></canvas>
     <canvas id="phone" aria-hidden="true"></canvas>
     <div id="key" aria-hidden="true"><canvas></canvas><span>Sam</span><span>Lina</span><p></p><p></p></div>
@@ -169,6 +171,7 @@
                   <p>Software for co-owned apartment buildings: meters, bills, suppliers, and accounts every owner can check. I designed and built all of it, down to the double-entry ledger. Nothing ships until the API and browser tests pass.</p>
                   <p class="soft">NestJS, Next.js, PostgreSQL, TypeScript. Since May 2026</p>
                   <a class="visit" style="--fill: #ffc93c; --text: #1a2b24" href="https://strataform-web.vercel.app/">Visit Strataform</a>
+                  <img class="photo" src="assets/strataform.webp" width="1200" height="860" loading="lazy" alt="Strataform on a laptop and a phone. The dashboard shows what owners owe, the expenses and the cash of a building, and the phone shows that unit 3 owes nothing.">
                 </div>
               </div>
             </li>

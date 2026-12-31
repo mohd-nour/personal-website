@@ -270,6 +270,7 @@ nav {
 }
 
 #stage,
+#desk,
 #hall,
 #phone,
 #key,
@@ -370,7 +371,22 @@ nav {
   max-width: 31em;
 }
 
+/* The film covers the screen, behind the text. On phones it fades out above it. */
+.js #desk {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: block;
+  opacity: 0;
+}
+
+.js #desk.fades {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 70px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 70px), transparent);
+}
+
 /* The class photo and the running phone sit exactly on their dots, behind the text. Placed by hall.js and phone.js. */
+
 .js #hall,
 .js #phone {
   position: fixed;

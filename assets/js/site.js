@@ -56,14 +56,14 @@
   ].map(([id, picture, name, step]) => ({ id, picture, name, step }));
   const LADDER = 1;
 
-  // Three drawings come to life: hall.js, phone.js and key.js draw the real thing over their dots.
-  const LIVE = Object.entries({ hall: HALL, phone: PHONE, key: KEY }).map(([name, scene]) => {
+  // Four drawings come to life: desk.js, hall.js, phone.js and key.js draw the real thing over their dots.
+  const LIVE = Object.entries({ desk: DESK, hall: HALL, phone: PHONE, key: KEY }).map(([name, scene]) => {
     const at = PICTURES.findIndex((picture) => picture.name === name);
     return { scene, at, picture: PICTURES[at], clock: 0, ready: 0, built: 1 };
   });
-  // The class photo is in 3D and has to be fetched and built first. `built` fades it in.
-  const PHOTO = LIVE.find(({ scene }) => scene === HALL);
-  PHOTO.built = 0;
+  // Two of them are in 3D and have to be fetched and built first. `built` fades them in.
+  const SOLID = LIVE.filter(({ scene }) => scene.work);
+  for (const live of SOLID) live.built = 0;
 
   const smallScreen = matchMedia('(max-width: 800px)');
   const narrowScreen = matchMedia('(max-width: 800px), (max-aspect-ratio: 19/20)');
@@ -194,6 +194,8 @@
       let scale = Math.min(height * picture.height, width * picture.width);
       // On low windows the ring leaves room for Lina's name above Next.
       if (picture.name === 'key') scale = Math.min(scale, (height - 140) / 1.92);
+      // The film stays clear of the menu.
+      if (picture.name === 'desk') scale = Math.min(scale, (height - 180) / 1.86);
       // The code in the corner of the class photo stays above Next as well.
       if (picture.name === 'hall') scale = Math.min(scale, (height - 180) / 1.95);
       if (picture.name === 'sea') {
@@ -224,6 +226,11 @@
       return { x: 0.55 * across - 5, y: top + above + 0.725 * up, across, up, dot: across * 1.3 };
     }
     const space = free(textHeight[picture.name]) - 22;
+    // The laptop reaches further to the left than the phone does to the right.
+    if (picture.name === 'desk') {
+      const scale = Math.min(width * 0.37, space / 1.84);
+      return { x: width / 2 + scale * 0.16, y: top + space / 2, across: scale, up: scale, dot: scale, floor: top + space + 14 };
+    }
     const scale = Math.min(width * 0.47, space / 2.1);
     return { x: width / 2, y: top + space / 2, across: scale, up: scale, dot: scale };
   }
@@ -485,13 +492,19 @@
   // close scene stands still, one at a time, so the dots never wait for them.
   let settled = 0;
   function prepare(now, elapsed) {
-    if (HALL.ready()) PHOTO.built = PHOTO.at === to && progress > 0.86 ? Math.min(1, PHOTO.built + elapsed / 0.3) : 1;
+    for (const live of SOLID) {
+      if (!live.scene.ready()) continue;
+      const here = live.at === to;
+      if (here && progress > 0.86) live.built = Math.min(1, live.built + elapsed / (live.scene === DESK ? 0.5 : 0.3));
+      else live.built = here && live.scene === DESK ? 0 : 1; // the film fades in on every visit
+    }
     const { picture, step = view.climb } = SCENES[scene];
     if (progress < 1 || arrival < 1 || view.climb !== step) settled = now;
     if (now - settled < 250) return;
-    // The photo's hall is fetched and built while a picture stands still on the way to it: the
-    // ladder, or the photo's own dots. Pictures that move would stumble.
-    if (!HALL.ready() && (picture === LADDER || picture === PHOTO.at)) HALL.work();
+    // The 3D ones are fetched and built while a picture stands still on the way to them: the
+    // ladder, or their own dots. Pictures that move would stumble.
+    const next = SOLID.filter(({ scene: solid, at }) => !solid.ready() && (picture === LADDER || picture === at));
+    if (next.some(({ scene: solid }) => solid.work())) return;
     const live = LIVE.find((each) => isClose(each) && each.built === 1 && !shownOf(each) && each.ready < each.scene.parts.length);
     if (!live) return;
     settled = now - 100;
@@ -549,7 +562,7 @@
     // Draw when something changed. If only the picture's own movement changed, 60 times a second is enough.
     const moves = PICTURES[to].move || progress < 1 || LIVE.some(({ at }) => at === to);
     const near = pointer.force > 0.002 ? `${pointer.force.toFixed(3)} ${pointer.x} ${pointer.y}` : '';
-    const state = `${from} ${to} ${progress} ${view.climb} ${near} ${devicePixelRatio} ${canvas.clientHeight} ${PHOTO.built}`;
+    const state = `${from} ${to} ${progress} ${view.climb} ${near} ${devicePixelRatio} ${canvas.clientHeight} ${SOLID.map(({ built }) => built)}`;
     const idleFrame = playing && !calm && moves && now - lastDrawn > 15;
     if (state === drawn && !idleFrame) return;
     if (now - lastDrawn < 7) return; // fast screens: more than 120 or so a second looks no smoother
